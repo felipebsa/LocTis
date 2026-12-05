@@ -120,6 +120,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Financial reports
 * [x] Notifications
 * [x] CSV export
+* [x] Excel export (all resources) and import (clients and properties)
 * [x] Responsive landing page
 
 ---
@@ -162,6 +163,7 @@ http://localhost:8000/docs
 | Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `DELETE /contract/delete/{id}`                                                    |
 | Service  | `POST /service/register`, `GET /service/get/all`, `GET /service/get/id/{id}`, `GET /service/get/status/{status}`, `GET /service/get/property/{property_id}`, `GET /service/get/property/{property_id}/status/{status}`, `PUT /service/update/put/{id}`, `PATCH /service/update/patch/{id}`, `DELETE /service/delete/{id}` |
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
+| Excel    | `GET /excel/export`, `GET /excel/template`, `POST /excel/import` |
 
 ### Pagination
 

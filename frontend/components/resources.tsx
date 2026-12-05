@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Archive, ChevronDown, ChevronLeft, ChevronRight, Eye, FilePenLine, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
-import { api, type Note, type NoteEntityType, type Page } from '@/lib/api'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Archive, ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, Eye, FilePenLine, FileSpreadsheet, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
+import { api, downloadFile, importSpreadsheet, type ImportResult, type Note, type NoteEntityType, type Page } from '@/lib/api'
 import {
   brl,
   fmtDateTime,
@@ -421,6 +421,65 @@ function Badge({ label }: { label: string }) {
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-medium ${tone}`}>{label}</span>
 }
 
+// Exportar / importar planilha Excel (Imóveis e Clientes)
+function ExcelBar({ onImported }: { onImported: () => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<ImportResult | null>(null)
+
+  async function run(task: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await task()
+    } catch (e) {
+      setError(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onFile = (file: File | undefined) =>
+    file &&
+    run(async () => {
+      setResult(null)
+      const res = await importSpreadsheet(file)
+      setResult(res)
+      if (res.clientes_criados || res.imoveis_criados) onImported()
+    })
+
+  const btn = 'flex h-9 items-center gap-2 rounded-lg border border-[#d4a72c]/30 px-3 text-xs text-[#e5be55] hover:bg-[#d4a72c]/10 disabled:opacity-40'
+  return (
+    <div className="mb-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'loctis-dados.xlsx'))} className={btn}>
+          <ArrowDownToLine className="size-3.5" />Exportar Excel
+        </button>
+        <button disabled={busy} onClick={() => input.current?.click()} className={btn}>
+          <ArrowUpFromLine className="size-3.5" />Importar Excel
+        </button>
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/template', 'loctis-modelo-importacao.xlsx'))} className="flex h-9 items-center gap-2 px-2 text-xs text-slate-500 hover:text-slate-300 disabled:opacity-40">
+          <FileSpreadsheet className="size-3.5" />Baixar modelo
+        </button>
+        {busy && <Loader2 className="size-4 animate-spin text-slate-500" />}
+        <input ref={input} type="file" accept=".xlsx" hidden onChange={e => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+      </div>
+      {error && <p role="alert" className="mt-3 text-xs text-[#e29aa1]">{error}</p>}
+      {result && (
+        <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#0b0e22] px-4 py-3 text-xs text-slate-300">
+          <p>Importação concluída: {result.clientes_criados} cliente(s) e {result.imoveis_criados} imóvel(is) criados{result.erros.length ? `, ${result.erros.length} linha(s) com erro:` : '.'}</p>
+          {result.erros.length > 0 && (
+            <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-[#e29aa1]">
+              {result.erros.map(e => <li key={`${e.aba}-${e.linha}`}>{e.aba}, linha {e.linha}: {e.erro}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ErrorBanner({ message }: { message: string }) {
   return (
     <p role="alert" className="mb-4 rounded-lg border border-[#bd6870]/30 bg-[#bd6870]/10 px-4 py-3 text-xs text-[#e29aa1]">
@@ -810,6 +869,7 @@ export function ResourcePage({ page, initialStatus = '' }: { page: ResourcePageK
   return (
     <>
       <Heading title={def.title} subtitle={def.subtitle} action={def.newLabel} onAction={() => setForm({ row: null })} />
+      {(page === 'Imóveis' || page === 'Clientes') && <ExcelBar onImported={() => setReload(r => r + 1)} />}
 
       {(def.searchParam || def.statusOptions) && (
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-[#0b0e22] p-4 sm:flex-row">

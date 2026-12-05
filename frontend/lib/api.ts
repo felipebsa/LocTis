@@ -62,9 +62,11 @@ type Options = {
   form?: Record<string, string> // o /auth/login do FastAPI exige form-urlencoded, não JSON
   query?: Query
   auth?: boolean
+  upload?: FormData // multipart (ex.: importação de planilha)
+  blob?: boolean // resposta binária (ex.: download de planilha)
 }
 
-export async function api<T>(path: string, { method = 'GET', json, form, query, auth = true }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', json, form, query, auth = true, upload, blob }: Options = {}): Promise<T> {
   const url = new URL(path, API_URL)
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value))
@@ -75,7 +77,9 @@ export async function api<T>(path: string, { method = 'GET', json, form, query, 
   if (auth && jwt) headers.Authorization = `Bearer ${jwt}`
 
   let body: BodyInit | undefined
-  if (form) {
+  if (upload) {
+    body = upload // o navegador define o Content-Type com o boundary
+  } else if (form) {
     body = new URLSearchParams(form)
   } else if (json !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -99,7 +103,30 @@ export async function api<T>(path: string, { method = 'GET', json, form, query, 
     throw new ApiError(res.status, errorMessage(data?.detail))
   }
   if (res.status === 204) return undefined as T
+  if (blob) return (await res.blob()) as T
   return (await res.json()) as T
+}
+
+// ---------- planilhas Excel ----------
+export async function downloadFile(path: string, filename: string) {
+  const file = await api<Blob>(path, { blob: true })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+export type ImportResult = {
+  clientes_criados: number
+  imoveis_criados: number
+  erros: { aba: string; linha: number; erro: string }[]
+}
+
+export function importSpreadsheet(file: File) {
+  const data = new FormData()
+  data.append('file', file)
+  return api<ImportResult>('/excel/import', { method: 'POST', upload: data })
 }
 
 // ---------- tipos (espelham os schemas Pydantic do backend) ----------

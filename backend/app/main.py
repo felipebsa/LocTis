@@ -9,6 +9,7 @@ from app.routes.property import router as property_router
 from app.routes.client import router as client_router
 from app.routes.contract import router as contract_router
 from app.routes.note import router as note_router
+from app.routes.excel import router as excel_router
 
 #models
 from app.models.landlord import  Landlord
@@ -35,3 +36,4 @@ app.include_router(property_router)
 app.include_router(client_router)
 app.include_router(contract_router)
 app.include_router(note_router)
+app.include_router(excel_router)
