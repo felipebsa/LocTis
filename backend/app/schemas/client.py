@@ -4,13 +4,13 @@ from typing import Optional
 
 class SchemaClientCreate(BaseModel):
     name: str
-    cpf: str = Field(min_length=11, max_length=11)
+    cpf: str = Field(pattern=r"^(\d{11}|\d{14})$")  # CPF ou CNPJ, só dígitos
     email: Optional[str] = None
     phone: Optional[str] = None
 
 class SchemaClientUpdate(BaseModel):
     name: str
-    cpf: str = Field(min_length=11, max_length=11)
+    cpf: str = Field(pattern=r"^(\d{11}|\d{14})$")  # CPF ou CNPJ, só dígitos
     email: Optional[str] = None
     phone: Optional[str] = None
 

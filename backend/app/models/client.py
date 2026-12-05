@@ -10,7 +10,7 @@ class Client(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
     name: Mapped[str] = mapped_column()
-    cpf: Mapped[str] = mapped_column(String(11))
+    cpf: Mapped[str] = mapped_column(String(14))  # CPF (11) ou CNPJ (14), só dígitos
     email: Mapped[Optional[str]] = mapped_column()
     phone: Mapped[Optional[str]] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -1,3 +1,5 @@
+import os
+
 from app.database import Base, engine
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +11,7 @@ from app.routes.property import router as property_router
 from app.routes.client import router as client_router
 from app.routes.contract import router as contract_router
 from app.routes.note import router as note_router
+from app.routes.excel import router as excel_router
 
 #models
 from app.models.landlord import  Landlord
@@ -21,9 +24,12 @@ from app.models.note import Note
 app = FastAPI()
 
 #settings Cors
+origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -35,3 +41,4 @@ app.include_router(property_router)
 app.include_router(client_router)
 app.include_router(contract_router)
 app.include_router(note_router)
+app.include_router(excel_router)
