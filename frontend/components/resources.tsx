@@ -75,6 +75,7 @@ const PAGE_SIZE = 12
 export const labelOf = (opts: Option[], value: string) => opts.find(o => o.value === value)?.label ?? value
 const hideCpf = (cpf: string) => {
   const d = onlyDigits(cpf)
+  if (d.length === 14) return maskCpf(d) // CNPJ é público
   return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`
 }
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Erro inesperado')
@@ -201,6 +202,13 @@ function buildExtra(values: Values, cfg: ExtrasCfg, original?: Row | null): Reco
   return Object.keys(out).length ? out : null
 }
 
+// campos que vêm da importação de planilha de locação (ver backend/app/routes/excel.py)
+const IMPORTED_EXTRAS: Record<string, { label: string; money?: boolean }> = {
+  valor_aluguel: { label: 'Aluguel (planilha)', money: true },
+  iptu: { label: 'IPTU (planilha)', money: true },
+  locatario: { label: 'Locatário (planilha)' },
+}
+
 function describeExtras(extra: Row | null | undefined, cfg: ExtrasCfg | undefined, values: Values): [string, string][] {
   if (!cfg || !extra) return []
   const known = cfg.defsFor(values)
@@ -211,7 +219,12 @@ function describeExtras(extra: Row | null | undefined, cfg: ExtrasCfg | undefine
     rows.push([d.label, d.type === 'money' ? brl(Number(v)) : d.type === 'decimal' ? String(v).replace('.', ',') : String(v)])
   }
   const allKeys = new Set(cfg.allDefs.map(d => d.key))
-  for (const [k, v] of Object.entries(extra)) if (!allKeys.has(k)) rows.push([k, String(v)])
+  for (const [k, v] of Object.entries(extra)) {
+    if (allKeys.has(k)) continue
+    const imported = IMPORTED_EXTRAS[k]
+    if (imported) rows.push([imported.label, imported.money ? brl(Number(v)) : String(v)])
+    else rows.push([k, String(v)])
+  }
   return rows
 }
 
@@ -243,13 +256,13 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     },
     card: r => ({
       title: r.address,
-      subtitle: `CEP ${maskCep(r.cep)}`,
+      subtitle: r.cep ? `CEP ${maskCep(r.cep)}` : 'CEP não informado',
       badge: labelOf(PROPERTY_STATUS, r.status),
       meta: [['Tipo', labelOf(KIND, r.kind)], ['Cadastrado em', fmtDateTime(r.created_at).slice(0, 10)]],
     }),
     details: r => [
       ['Endereço', r.address],
-      ['CEP', maskCep(r.cep)],
+      ['CEP', r.cep ? maskCep(r.cep) : '—'],
       ['Tipo', labelOf(KIND, r.kind)],
       ['Status', labelOf(PROPERTY_STATUS, r.status)],
     ],
@@ -271,21 +284,21 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     searchPlaceholder: 'Buscar por nome...',
     fields: [
       { key: 'name', label: 'Nome', type: 'text', required: true, wide: true, placeholder: 'Maria da Silva', maxLength: 120 },
-      { key: 'cpf', label: 'CPF', type: 'text', required: true, mask: 'cpf', placeholder: '000.000.000-00', maxLength: 14, hint: '11 dígitos' },
+      { key: 'cpf', label: 'CPF/CNPJ', type: 'text', required: true, mask: 'cpf', placeholder: '000.000.000-00', maxLength: 18, hint: 'CPF ou CNPJ' },
       { key: 'phone', label: 'Telefone', type: 'text', mask: 'phone', placeholder: '(11) 99999-8888', maxLength: 15, hint: 'Opcional' },
       { key: 'email', label: 'E-mail', type: 'email', wide: true, placeholder: 'maria@email.com', maxLength: 120, hint: 'Opcional' },
     ],
     card: r => ({
       title: r.name,
       subtitle: r.email || (r.phone ? maskPhone(r.phone) : 'Sem contato cadastrado'),
-      meta: [['CPF', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—']],
+      meta: [['CPF/CNPJ', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—']],
     }),
-    details: r => [['Nome', r.name], ['CPF', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—'], ['E-mail', r.email || '—']],
+    details: r => [['Nome', r.name], ['CPF/CNPJ', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—'], ['E-mail', r.email || '—']],
     toForm: r => ({ name: r.name, cpf: maskCpf(r.cpf), phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '' }),
     toPayload: v => {
       const name = v.name.trim()
       if (name.length < 2) fail('Informe o nome do cliente.')
-      if (onlyDigits(v.cpf).length !== 11) fail('CPF deve ter 11 dígitos. Ex.: 123.456.789-00')
+      if (![11, 14].includes(onlyDigits(v.cpf).length)) fail('CPF deve ter 11 dígitos (Ex.: 123.456.789-00) ou CNPJ 14 dígitos.')
       const phone = onlyDigits(v.phone)
       if (phone && phone.length !== 10 && phone.length !== 11) fail('Telefone deve ter DDD + 8 ou 9 dígitos. Ex.: (11) 99999-8888')
       const email = v.email.trim()
@@ -468,7 +481,7 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
       {error && <p role="alert" className="mt-3 text-xs text-[#e29aa1]">{error}</p>}
       {result && (
         <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#0b0e22] px-4 py-3 text-xs text-slate-300">
-          <p>Importação concluída: {result.clientes_criados} cliente(s) e {result.imoveis_criados} imóvel(is) criados{result.erros.length ? `, ${result.erros.length} linha(s) com erro:` : '.'}</p>
+          <p>Importação concluída: {result.clientes_criados} cliente(s) e {result.imoveis_criados} imóvel(is) criados{result.ignorados ? `, ${result.ignorados} já existiam` : ''}{result.erros.length ? `, ${result.erros.length} linha(s) com erro:` : '.'}</p>
           {result.erros.length > 0 && (
             <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-[#e29aa1]">
               {result.erros.map(e => <li key={`${e.aba}-${e.linha}`}>{e.aba}, linha {e.linha}: {e.erro}</li>)}

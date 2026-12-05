@@ -1,5 +1,6 @@
 from io import BytesIO
 import re
+import unicodedata
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -48,7 +49,7 @@ SERVICE_STATUS_LABEL = {
     ServiceStatus.CANCELLED: "Cancelado",
 }
 
-CLIENT_HEADERS = ["Nome", "CPF", "E-mail", "Telefone"]
+CLIENT_HEADERS = ["Nome", "CPF/CNPJ", "E-mail", "Telefone"]
 PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status"]
 
 
@@ -112,10 +113,14 @@ def import_template(cl=Depends(get_current_user)):
     ws = wb.create_sheet("Instruções")
     for line in [
         "Preencha as abas Clientes e Imóveis a partir da linha 2 (apague o exemplo).",
-        "CPF: 11 dígitos, com ou sem pontuação. CPF já cadastrado é ignorado.",
-        "CEP: 8 dígitos, com ou sem hífen.",
-        "Tipo: " + ", ".join(KIND_LABEL.values()),
-        "Status: " + ", ".join(PROPERTY_STATUS_LABEL.values()),
+        "As colunas são lidas pelo nome do cabeçalho, então a ordem não importa.",
+        "Também dá pra importar uma planilha de locação com uma linha por imóvel:",
+        "  Endereços | Nome Locatários | CPF/CNPJ Locatários | Valor Aluguel | IPTU",
+        "CPF (11 dígitos) ou CNPJ (14), com ou sem pontuação. Documento já cadastrado é ignorado.",
+        "CEP: opcional, 8 dígitos, com ou sem hífen.",
+        "Tipo: opcional (deduzido pelo nome: galpão, sala, casa). Valores: " + ", ".join(KIND_LABEL.values()),
+        "Status: opcional (com locatário vira Alugado). Valores: " + ", ".join(PROPERTY_STATUS_LABEL.values()),
+        "Endereço já cadastrado é ignorado, então importar de novo não duplica.",
     ]:
         ws.append([line])
     ws.column_dimensions["A"].width = 90
@@ -134,29 +139,85 @@ def _digits(value) -> str:
     return re.sub(r"\D", "", _text(value))
 
 
-def _norm(value: str) -> str:
-    return _text(value).lower()
+def _key(value) -> str:
+    """Normaliza um cabeçalho: minúsculo, sem acento, sem '(a)', espaços simples."""
+    v = unicodedata.normalize("NFKD", _text(value).lower())
+    v = "".join(c for c in v if not unicodedata.combining(c))
+    v = re.sub(r"\(.*?\)", "", v)
+    return re.sub(r"\s+", " ", v).strip()
+
+
+def _money(value):
+    """Número da planilha ou texto tipo '1.200,50'. '-' e vazio viram None."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    v = _text(value).replace("R$", "").strip()
+    if not v or v.strip("- ") == "":
+        return None
+    try:
+        return float(v.replace(".", "").replace(",", ".")) if "," in v else float(v)
+    except ValueError:
+        return None
 
 
 def _parse_choice(value, labels: dict):
     """Aceita o rótulo em português ('Apartamento') ou o valor da API ('apartment')."""
-    v = _norm(value)
+    v = _key(value)
     for enum_value, label in labels.items():
-        if v in (label.lower(), enum_value.value):
+        if v in (_key(label), enum_value.value):
             return enum_value
     return None
 
 
-def _rows(ws):
-    """Linhas de dados (pula o cabeçalho e linhas totalmente vazias), com o número da linha no Excel."""
-    for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if row and any(_text(c) for c in row):
-            yield idx, list(row) + [None] * 4
+def _guess_kind(address: str) -> PropertyKind:
+    """Planilhas reais não têm coluna 'Tipo': deduz pelo nome ('GALPÃO 1405', 'SALA 41'...)."""
+    a = _key(address)
+    if "galpao" in a or "barracao" in a:
+        return PropertyKind.WAREHOUSE
+    if "sala" in a or "loja" in a or "comercial" in a:
+        return PropertyKind.COMMERCIAL_UNIT
+    if "casa" in a:
+        return PropertyKind.HOUSE
+    return PropertyKind.APARTMENT
+
+
+# cabeçalhos aceitos para cada campo (já normalizados com _key)
+COLUMNS = {
+    "address": {"endereco", "enderecos", "imovel", "imoveis"},
+    "cep": {"cep"},
+    "kind": {"tipo", "tipo do imovel"},
+    "status": {"status", "situacao"},
+    "name": {"nome", "nome locatario", "nome locatarios", "locatario", "locatarios", "inquilino", "cliente", "nome do cliente"},
+    "doc": {"cpf", "cnpj", "cpf/cnpj", "cpf / cnpj", "cpf/cnpj locatario", "cpf/cnpj locatarios", "documento"},
+    "email": {"e-mail", "email"},
+    "phone": {"telefone", "celular", "fone"},
+    "rent": {"valor aluguel", "aluguel", "valor do aluguel"},
+    "iptu": {"iptu"},
+}
+
+
+def _find_header(ws):
+    """Procura a linha de cabeçalho nas 10 primeiras linhas. Retorna (linha, {campo: índice da coluna})."""
+    for line, row in enumerate(ws.iter_rows(min_row=1, max_row=10, values_only=True), start=1):
+        cols = {}
+        for idx, cell in enumerate(row or ()):
+            k = _key(cell)
+            for field, aliases in COLUMNS.items():
+                if k in aliases and field not in cols:
+                    cols[field] = idx
+        if "address" in cols or ("name" in cols and "doc" in cols):
+            return line, cols
+    return None, {}
 
 
 @router.post("/import")
 async def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    """Importa as abas 'Clientes' e 'Imóveis'. Linhas inválidas viram erro e não impedem as outras."""
+    """
+    Importa clientes e imóveis lendo as colunas pelo nome do cabeçalho, em qualquer aba.
+    Funciona com o modelo do LocTis (abas Clientes / Imóveis) e com planilhas de locação
+    onde cada linha tem imóvel + locatário (Endereços, Nome Locatários, CPF/CNPJ, Valor Aluguel, IPTU).
+    Linhas inválidas viram erro e não impedem as outras. Importar de novo não duplica nada.
+    """
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Arquivo maior que 5 MB")
@@ -165,62 +226,100 @@ async def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db
     except Exception:
         raise HTTPException(status_code=400, detail="Arquivo inválido: envie uma planilha .xlsx")
 
-    sheets = {name.strip().lower(): wb[name] for name in wb.sheetnames}
-    clients_ws = sheets.get("clientes")
-    props_ws = sheets.get("imóveis") or sheets.get("imoveis")
-    if clients_ws is None and props_ws is None:
-        raise HTTPException(status_code=400, detail="A planilha precisa de uma aba 'Clientes' ou 'Imóveis'")
+    sheets = []
+    for ws in wb.worksheets:
+        header_line, cols = _find_header(ws)
+        if header_line:
+            sheets.append((ws, header_line, cols))
+    if not sheets:
+        raise HTTPException(
+            status_code=400,
+            detail="Não encontrei colunas conhecidas. Use 'Endereço' para imóveis e 'Nome' + 'CPF' (ou CPF/CNPJ) para clientes.",
+        )
 
-    result = {"clientes_criados": 0, "imoveis_criados": 0, "erros": []}
-
-    def error(sheet: str, line: int, msg: str):
-        result["erros"].append({"aba": sheet, "linha": line, "erro": msg})
-
+    result = {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 0, "erros": []}
+    known_docs = set(db.execute(select(Client.cpf).where(Client.landlord_id == cl.id)).scalars())
+    known_addresses = {_key(a) for a in db.execute(select(Property.address).where(Property.landlord_id == cl.id)).scalars()}
     total_rows = 0
 
-    if clients_ws is not None:
-        existing = set(db.execute(select(Client.cpf).where(Client.landlord_id == cl.id)).scalars())
-        for line, (name, cpf, email, phone, *_) in _rows(clients_ws):
-            total_rows += 1
-            if total_rows > MAX_IMPORT_ROWS:
-                error("Clientes", line, f"Limite de {MAX_IMPORT_ROWS} linhas atingido")
-                break
-            name, cpf, email, phone = _text(name), _digits(cpf), _text(email), _digits(phone)
-            if len(name) < 2:
-                error("Clientes", line, "Nome obrigatório")
-            elif len(cpf) != 11:
-                error("Clientes", line, "CPF deve ter 11 dígitos")
-            elif cpf in existing:
-                error("Clientes", line, "CPF já cadastrado")
-            elif email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-                error("Clientes", line, "E-mail inválido")
-            elif phone and len(phone) not in (10, 11):
-                error("Clientes", line, "Telefone deve ter DDD + 8 ou 9 dígitos")
-            else:
-                db.add(Client(landlord_id=cl.id, name=name, cpf=cpf, email=email or None, phone=phone or None))
-                existing.add(cpf)
-                result["clientes_criados"] += 1
+    for ws, header_line, cols in sheets:
+        sheet = ws.title
 
-    if props_ws is not None:
-        for line, (address, cep, kind, status, *_) in _rows(props_ws):
+        def get(row, field):
+            idx = cols.get(field)
+            return row[idx] if idx is not None and idx < len(row) else None
+
+        for line, row in enumerate(ws.iter_rows(min_row=header_line + 1, values_only=True), start=header_line + 1):
+            row = list(row or ())
+            if not any(_text(c) for c in row):
+                continue
             total_rows += 1
             if total_rows > MAX_IMPORT_ROWS:
-                error("Imóveis", line, f"Limite de {MAX_IMPORT_ROWS} linhas atingido")
+                result["erros"].append({"aba": sheet, "linha": line, "erro": f"Limite de {MAX_IMPORT_ROWS} linhas atingido"})
                 break
-            address, cep = _text(address), _digits(cep)
-            kind_v = _parse_choice(kind, KIND_LABEL)
-            status_v = _parse_choice(status, PROPERTY_STATUS_LABEL) if _text(status) else PropertyStatus.AVAILABLE
-            if len(address) < 5:
-                error("Imóveis", line, "Endereço obrigatório")
-            elif len(cep) != 8:
-                error("Imóveis", line, "CEP deve ter 8 dígitos")
-            elif kind_v is None:
-                error("Imóveis", line, "Tipo inválido. Use: " + ", ".join(KIND_LABEL.values()))
-            elif status_v is None:
-                error("Imóveis", line, "Status inválido. Use: " + ", ".join(PROPERTY_STATUS_LABEL.values()))
-            else:
-                db.add(Property(landlord_id=cl.id, address=address, cep=cep, kind=kind_v, status=status_v))
+
+            errors = []
+            new_client = new_property = None
+
+            # ---- cliente (locatário) ----
+            name, doc = _text(get(row, "name")), _digits(get(row, "doc"))
+            if "name" in cols and (name or doc):
+                email, phone = _text(get(row, "email")), _digits(get(row, "phone"))
+                if len(name) < 2:
+                    errors.append("Nome obrigatório")
+                elif len(doc) not in (11, 14):
+                    errors.append("CPF deve ter 11 dígitos (ou CNPJ 14)")
+                elif email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+                    errors.append("E-mail inválido")
+                elif phone and len(phone) not in (10, 11):
+                    errors.append("Telefone deve ter DDD + 8 ou 9 dígitos")
+                elif doc not in known_docs:
+                    new_client = Client(landlord_id=cl.id, name=name, cpf=doc, email=email or None, phone=phone or None)
+
+            # ---- imóvel ----
+            address = _text(get(row, "address"))
+            if "address" in cols and address:
+                cep = _digits(get(row, "cep"))
+                kind = _parse_choice(get(row, "kind"), KIND_LABEL) if _text(get(row, "kind")) else _guess_kind(address)
+                if _text(get(row, "status")):
+                    status = _parse_choice(get(row, "status"), PROPERTY_STATUS_LABEL)
+                else:  # planilha de locação: se tem locatário, está alugado
+                    status = PropertyStatus.RENTED if name else PropertyStatus.AVAILABLE
+                if len(address) < 3:
+                    errors.append("Endereço muito curto")
+                elif cep and len(cep) != 8:
+                    errors.append("CEP deve ter 8 dígitos")
+                elif kind is None:
+                    errors.append("Tipo inválido. Use: " + ", ".join(KIND_LABEL.values()))
+                elif status is None:
+                    errors.append("Status inválido. Use: " + ", ".join(PROPERTY_STATUS_LABEL.values()))
+                elif _key(address) not in known_addresses:
+                    extra = {}
+                    rent, iptu = _money(get(row, "rent")), _money(get(row, "iptu"))
+                    if rent:
+                        extra["valor_aluguel"] = rent
+                    if iptu:
+                        extra["iptu"] = iptu
+                    if name:
+                        extra["locatario"] = name
+                    new_property = Property(landlord_id=cl.id, address=address, cep=cep, kind=kind, status=status,
+                                            extra_data=extra or None)
+            elif "address" in cols and "name" not in cols:
+                errors.append("Endereço obrigatório")
+
+            if errors:
+                result["erros"].append({"aba": sheet, "linha": line, "erro": "; ".join(errors)})
+                continue
+            if new_client:
+                db.add(new_client)
+                known_docs.add(new_client.cpf)
+                result["clientes_criados"] += 1
+            if new_property:
+                db.add(new_property)
+                known_addresses.add(_key(new_property.address))
                 result["imoveis_criados"] += 1
+            if not new_client and not new_property:
+                result["ignorados"] += 1  # já existia
 
     db.commit()
     return result

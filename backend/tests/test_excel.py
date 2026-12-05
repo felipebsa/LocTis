@@ -60,7 +60,7 @@ def test_import_valid_rows(auth_headers):
     })
     response = upload(content, auth_headers)
     assert response.status_code == 200
-    assert response.json() == {"clientes_criados": 2, "imoveis_criados": 2, "erros": []}
+    assert response.json() == {"clientes_criados": 2, "imoveis_criados": 2, "ignorados": 0, "erros": []}
 
     clients = client.get("/client/get/all", headers=auth_headers).json()["items"]
     assert {c["cpf"] for c in clients} == {"12345678900", "98765432100"}
@@ -71,10 +71,11 @@ def test_import_valid_rows(auth_headers):
 def test_import_reports_invalid_rows_and_keeps_valid_ones(auth_headers, created_client):
     content = make_xlsx({
         "Clientes": [["Nome", "CPF", "E-mail", "Telefone"],
-                     ["Duplicado", "12345678900", None, None],
+                     ["Já cadastrado", "12345678900", None, None],
                      ["CPF curto", "123", None, None],
                      ["Ok", "11122233344", None, None],
-                     ["Ok repetido", "11122233344", None, None]],
+                     ["Ok repetido", "11122233344", None, None],
+                     ["E-mail ruim", "55566677788", "nao-e-email", None]],
         "Imóveis": [["Endereço", "CEP", "Tipo", "Status"],
                     ["Rua C, 30", "01001000", "Castelo", "Disponível"]],
     })
@@ -83,8 +84,42 @@ def test_import_reports_invalid_rows_and_keeps_valid_ones(auth_headers, created_
     assert response.status_code == 200
     assert body["clientes_criados"] == 1
     assert body["imoveis_criados"] == 0
-    assert [(e["aba"], e["linha"]) for e in body["erros"]] == [
-        ("Clientes", 2), ("Clientes", 3), ("Clientes", 5), ("Imóveis", 2)]
+    assert body["ignorados"] == 2
+    assert [(e["aba"], e["linha"]) for e in body["erros"]] == [("Clientes", 3), ("Clientes", 6), ("Imóveis", 2)]
+
+
+def test_import_rental_sheet_format(auth_headers):
+    """Planilha de locação: uma linha por imóvel com o locatário, sem CEP nem Tipo, colunas de meses no fim."""
+    header = ["Endereços", "Nome Locador (a)", "Nome Locatários", "CPF/CNPJ  Locatários", "Valor Aluguel", "IPTU", "Janeiro", "Fevereiro"]
+    content = make_xlsx({"Planilha1": [
+        header,
+        ["V.P. APARTAMENTO 12", "IMOBILIARIA TESTE LTDA", "ANA TESTE", "111.222.333-44", 1200, 49.12, 1249.12, "   -"],
+        ["GALPÃO 10", "IMOBILIARIA TESTE LTDA", "EMPRESA TESTE", "11.222.333/0001-44", 5000, 0, 0, 5000],
+        ["SALA 41", "IMOBILIARIA TESTE LTDA", "BRUNO TESTE", "221.067-768-01", 1200, None, None, None],
+        [None, None, None, None, None, None, None, None],
+        ["APARTAMENTO 73A", "IMOBILIARIA TESTE LTDA", "EMPRESA TESTE", "11.222.333/0001-44", 1200, 0, 1200, 1200],
+    ]})
+    body = upload(content, auth_headers).json()
+    assert body == {"clientes_criados": 3, "imoveis_criados": 4, "ignorados": 0, "erros": []}
+
+    clients = client.get("/client/get/all", headers=auth_headers).json()["items"]
+    assert {c["cpf"] for c in clients} == {"11122233344", "11222333000144", "22106776801"}
+    props = {p["address"]: p for p in client.get("/property/get/all", headers=auth_headers).json()["items"]}
+    assert props["GALPÃO 10"]["kind"] == "warehouse"
+    assert props["SALA 41"]["kind"] == "commercial_unit"
+    assert props["V.P. APARTAMENTO 12"]["kind"] == "apartment"
+    assert props["V.P. APARTAMENTO 12"]["status"] == "rented"
+    assert props["V.P. APARTAMENTO 12"]["cep"] == ""
+    assert props["V.P. APARTAMENTO 12"]["extra_data"] == {"valor_aluguel": 1200, "iptu": 49.12, "locatario": "ANA TESTE"}
+
+    # importar de novo não duplica
+    again = upload(content, auth_headers).json()
+    assert again == {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 4, "erros": []}
+
+
+def test_client_accepts_cnpj(auth_headers):
+    response = client.post("/client/register", json={"name": "Empresa", "cpf": "11222333000144"}, headers=auth_headers)
+    assert response.status_code == 201
 
 
 def test_import_rejects_non_excel(auth_headers):

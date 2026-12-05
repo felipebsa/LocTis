@@ -5,8 +5,14 @@ export const onlyDigits = (s: string) => s.replace(/\D/g, '')
 
 // As máscaras só colocam o separador quando existe um dígito depois dele.
 // Assim o Backspace nunca "trava" em um "-" ou "." sobrando no fim.
+// Aceita CPF (11 dígitos) ou CNPJ (14): passou de 11 dígitos, formata como CNPJ.
 export function maskCpf(value: string) {
-  const d = onlyDigits(value).slice(0, 11)
+  const all = onlyDigits(value).slice(0, 14)
+  if (all.length > 11) {
+    const c = all
+    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}` + (c.length > 12 ? `-${c.slice(12)}` : '')
+  }
+  const d = all
   return d.slice(0, 3) + (d.length > 3 ? `.${d.slice(3, 6)}` : '') + (d.length > 6 ? `.${d.slice(6, 9)}` : '') + (d.length > 9 ? `-${d.slice(9, 11)}` : '')
 }
 

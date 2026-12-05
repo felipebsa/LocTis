@@ -120,6 +120,7 @@ export async function downloadFile(path: string, filename: string) {
 export type ImportResult = {
   clientes_criados: number
   imoveis_criados: number
+  ignorados: number
   erros: { aba: string; linha: number; erro: string }[]
 }
 
