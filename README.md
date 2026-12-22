@@ -250,6 +250,9 @@ frontend/
 └── lib/
 
 landing/
+├── app/            # page, metadata and styles
+├── content/        # page markup and SVG illustrations
+└── public/js/      # scroll-driven scenes
 ```
 
 ---
@@ -307,6 +310,8 @@ Landing page:
 ```text
 http://localhost:3001
 ```
+
+The landing page already uses the product's new name, **Nidaris**. The dashboard and the API still use LOCTIS. Set `NEXT_PUBLIC_APP_URL` so that its sign-in and sign-up buttons open the dashboard.
 
 ---
 
