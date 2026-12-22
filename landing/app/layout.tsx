@@ -3,7 +3,7 @@ import './globals.css'
 
 // Endereço público da landing (usado nas pré-visualizações de link). Em produção, defina NEXT_PUBLIC_SITE_URL.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3001'
-const TITLE = 'LocTis — Gestão inteligente para quem administra imóveis'
+const TITLE = 'Nidaris, a casa dos seus aluguéis'
 const DESCRIPTION = 'Organize imóveis, clientes, contratos, serviços e finanças em um único lugar.'
 
 export const metadata: Metadata = {
@@ -14,15 +14,15 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,
-    siteName: 'LocTis',
+    siteName: 'Nidaris',
     locale: 'pt_BR',
     type: 'website',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'LocTis' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'Nidaris' }],
   },
   twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/og-image.jpg'] },
 }
 
-export const viewport: Viewport = { themeColor: '#080a18', colorScheme: 'dark' }
+export const viewport: Viewport = { themeColor: '#0C4350', colorScheme: 'light' }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="pt-BR"><body>{children}</body></html>
