@@ -4,13 +4,14 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.money import MoneyInput
+from app.core.text import SensibleDate
 
 
 class SchemaPaymentCreate(BaseModel):
     contract_id: int
-    month: date
+    month: SensibleDate
     amount: Optional[MoneyInput] = Field(default=None, gt=0)  # sem valor, usa o do contrato
-    paid_at: Optional[date] = None  # sem data, usa hoje
+    paid_at: Optional[SensibleDate] = None  # sem data, usa hoje
 
     @field_validator("month")
     @classmethod
@@ -35,6 +36,7 @@ class SchemaRent(BaseModel):
     property_name: str
     client_name: str
     client_phone: Optional[str]
+    priority: int  # a do imóvel
     month: date
     due_date: date
     value: float  # total a cobrar, já com os encargos
@@ -53,15 +55,27 @@ class SchemaEndingContract(BaseModel):
     end_date: date
 
 
+class SchemaAdjustment(BaseModel):
+    id: int
+    property_id: int
+    property_name: str
+    client_name: str
+    date: date
+    index: Optional[str]
+
+
 class SchemaOpenService(BaseModel):
     id: int
     name: str
-    property_name: str
+    property_name: Optional[str]  # None em cartões sem imóvel
+    priority: int
+    due_date: Optional[date]
 
 
 class SchemaVacantProperty(BaseModel):
     id: int
     name: str
+    priority: int
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,6 +85,7 @@ class SchemaDashboard(BaseModel):
     rents: list[SchemaRent]
     previous_late: list[SchemaRent]
     ending_contracts: list[SchemaEndingContract]
+    adjustments: list[SchemaAdjustment]
     pending_services: list[SchemaOpenService]
     vacant_properties: list[SchemaVacantProperty]
     counts: dict[str, int]

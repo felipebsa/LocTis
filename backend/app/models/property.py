@@ -24,6 +24,7 @@ class Property(Base):
     condominium: Mapped[Optional[str]] = mapped_column() # nome do condomínio ou prédio; imóveis com o mesmo nome ficam juntos
     kind: Mapped[PropertyKind] = mapped_column(SQLEnum(PropertyKind)) #enum
     status: Mapped[PropertyStatus] = mapped_column(SQLEnum(PropertyStatus)) #enum
+    priority: Mapped[int] = mapped_column(server_default="1") # Priority
     extra_data: Mapped[Optional[dict]] = mapped_column(JSONB) #JSONB: campos customizados por tipo de imóvel
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

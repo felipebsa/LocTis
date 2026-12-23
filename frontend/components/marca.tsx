@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Flag } from 'lucide-react'
 
 // Desenhos da landing (casas, joão-de-barro e ninho) ficam em public/desenhos.svg.
 // Medidas de cada fachada, na ordem dos desenhos: largura, altura e em quais tipos de imóvel ela aparece.
@@ -54,6 +55,19 @@ const TOM: Record<Tom, string> = { ok: 'text-certo', atraso: 'text-telha', aviso
 // Situação: sempre ponto colorido junto do texto.
 export function Selo({ tom, children }: { tom: Tom; children: React.ReactNode }) {
   return <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-semibold ${TOM[tom]}`}><i className="size-2 shrink-0 rounded-full bg-current" />{children}</span>
+}
+
+export const PRIORIDADES = [
+  { value: '0', label: 'Baixa' },
+  { value: '1', label: 'Normal' },
+  { value: '2', label: 'Alta' },
+  { value: '3', label: 'Urgente' },
+]
+
+// Só aparece quando a prioridade foi aumentada; normal e baixa não precisam de aviso.
+export function SeloPrioridade({ priority }: { priority: number }) {
+  if (priority < 2) return null
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold ${priority === 3 ? 'text-telha' : 'text-aviso'}`}><Flag className="size-3.5 fill-current" />{PRIORIDADES[priority].label}</span>
 }
 
 export function Titulo({ children, sub, acao }: { children: React.ReactNode; sub?: string; acao?: React.ReactNode }) {

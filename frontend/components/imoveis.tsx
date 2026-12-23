@@ -2,8 +2,8 @@
 
 import { Fragment, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
-import { Carregando, Titulo } from '@/components/marca'
-import { condominiosDe, EmptyState, ExcelBar, FormModal, KIND, labelOf, Pager, POR_PAGINA, SeloImovel, semAcento, type Condominio } from '@/components/resources'
+import { Carregando, SeloPrioridade, Titulo } from '@/components/marca'
+import { condominiosDe, EmptyState, ExcelBar, FormModal, KIND, labelOf, Pager, PLURAL, POR_PAGINA, SeloImovel, semAcento, type Condominio } from '@/components/resources'
 import { contratoAtivoDe, type AppData, type Property } from '@/lib/dashboard'
 import { brl, maskCep } from '@/lib/format'
 
@@ -14,13 +14,12 @@ const STATUS: { value: Property['status'] | ''; label: string }[] = [
   { value: 'maintenance', label: 'Em manutenção' },
   { value: 'inactive', label: 'Inativos' },
 ]
-const PLURAL: Record<string, string> = { house: 'Casas', apartment: 'Apartamentos', commercial_unit: 'Salas comerciais', warehouse: 'Galpões' }
 const CONDOMINIOS = 'condominios'
 
 type Item = { p: Property; titulo: string; morador?: string; valor?: number; busca: string }
 type Secao = { chave: string; nome: string; resumo: string; itens: Item[] }
 
-const porNome = (a: Item, b: Item) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true })
+const ordenar = (a: Item, b: Item) => b.p.priority - a.p.priority || a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true })
 const alugadas = (ps: Property[]) => ps.filter(p => p.status === 'rented').length
 const resumoDe = (ps: Property[]) => `${alugadas(ps)} de ${ps.length} ${ps.length === 1 ? 'alugada' : 'alugadas'}`
 
@@ -59,13 +58,18 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
   const condominio = condominios.find(c => c.chave === aberto)
   const termo = semAcento(search.trim())
   const passa = (i: Item) => (!status || i.p.status === status) && i.busca.includes(termo)
-  const itensDe = (ps: Property[]) => ps.map(p => itens.get(p.id)!).filter(passa).sort(porNome)
+  const itensDe = (ps: Property[]) => ps.map(p => itens.get(p.id)!).filter(passa).sort(ordenar)
+
+  // em Todos, os de prioridade alta e urgente sobem para uma seção própria; nas categorias, só ficam no topo da deles
+  const naFrente = !categoria && !condominio ? data.properties.filter(p => p.priority > 1) : []
+  const noLugar = (ps: Property[]) => itensDe(naFrente.length ? ps.filter(p => !naFrente.includes(p)) : ps)
 
   const secoes: Secao[] = [
-    ...(condominio ? [condominio] : !categoria || categoria === CONDOMINIOS ? condominios : []).map(c => ({ chave: c.chave, nome: c.nome, resumo: resumoDe(c.unidades), itens: itensDe(c.unidades) })),
+    { chave: 'prioridade', nome: 'Com prioridade', resumo: String(naFrente.length), itens: itensDe(naFrente).map(i => ({ ...i, titulo: i.p.name })) },
+    ...(condominio ? [condominio] : !categoria || categoria === CONDOMINIOS ? condominios : []).map(c => ({ chave: c.chave, nome: c.nome, resumo: resumoDe(c.unidades), itens: noLugar(c.unidades) })),
     ...KIND.filter(k => !categoria || categoria === k.value).map(k => {
       const ps = avulsos.filter(p => p.kind === k.value)
-      return { chave: `tipo-${k.value}`, nome: PLURAL[k.value], resumo: String(ps.length), itens: itensDe(ps) }
+      return { chave: `tipo-${k.value}`, nome: PLURAL[k.value], resumo: String(ps.length), itens: noLugar(ps) }
     }),
   ]
   const linhas = secoes.flatMap(s => s.itens.map(item => ({ secao: s, item })))
@@ -152,7 +156,7 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
               )}
               <li className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-4 py-3 first:border-t-0 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
                 <button onClick={() => onImovel(item.p.id)} className="min-w-0 text-left after:absolute after:inset-0">
-                  <span className="block truncate font-semibold">{item.titulo}</span>
+                  <span className="flex min-w-0 items-center gap-2.5"><span className="truncate font-semibold">{item.titulo}</span><SeloPrioridade priority={item.p.priority} /></span>
                   <span className="block truncate text-[14px] text-cinza md:hidden">{item.morador ?? labelOf(KIND, item.p.kind)}</span>
                 </button>
                 <span className="truncate text-cinza max-md:hidden">{item.morador ?? labelOf(KIND, item.p.kind)}</span>

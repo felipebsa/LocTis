@@ -32,9 +32,11 @@ export function LoginScreen() {
     window.history.replaceState(null, '', window.location.pathname)
   }, [])
 
-  // A landing page abre o app com ?modo=cadastro no botão "Começar agora".
+  // A landing page abre o app com ?modo=cadastro. O endereço é limpo para o cadastro não voltar depois de sair da conta.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('modo') === 'cadastro') setMode('register')
+    if (new URLSearchParams(window.location.search).get('modo') !== 'cadastro') return
+    setMode('register')
+    window.history.replaceState(null, '', window.location.pathname)
   }, [])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')

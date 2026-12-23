@@ -1,6 +1,7 @@
 from io import BytesIO
 import re
 import unicodedata
+from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus
 from app.core.security import get_current_user
+from app.core.text import CONTROL_CHARACTERS
 from app.database import get_db
 from app.models.client import Client
 from app.models.contract import Contract
@@ -21,7 +23,10 @@ router = APIRouter(prefix="/excel", tags=["excel"])
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UNZIPPED_BYTES = 40 * 1024 * 1024  # .xlsx é um zip: um arquivo pequeno pode abrir em gigabytes
 MAX_IMPORT_ROWS = 5000
+MAX_READ_ROWS = 20_000  # contando as vazias
+MAX_CELL_TEXT = 300
 
 # rótulos em português (os mesmos do frontend)
 KIND_LABEL = {
@@ -55,13 +60,24 @@ CONTRACT_HEADERS = ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "In�
 SERVICE_HEADERS = ["Imóvel", "Nome", "Descrição", "Valor", "Status"]
 
 
+def _plain(value):
+    """Só tipos que a planilha aceita, sem caracteres de controle."""
+    if isinstance(value, (dict, list)):
+        value = str(value)
+    return CONTROL_CHARACTERS.sub("", value) if isinstance(value, str) else value
+
+
 def _add_sheet(wb: Workbook, title: str, headers: list[str], rows: list[list]):
     ws = wb.create_sheet(title)
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True)
     for row in rows:
-        ws.append(row)
+        ws.append([_plain(value) for value in row])
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            if cell.data_type == "f":  # texto que começa com "=" é texto, não fórmula
+                cell.data_type = "s"
     for i, header in enumerate(headers, start=1):
         width = max([len(str(header))] + [len(str(r[i - 1] or "")) for r in rows])
         ws.column_dimensions[ws.cell(1, i).column_letter].width = min(width + 2, 60)
@@ -136,7 +152,7 @@ def _text(value) -> str:
         return ""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    return str(value).strip()
+    return CONTROL_CHARACTERS.sub("", str(value)).strip()
 
 
 def _digits(value) -> str:
@@ -237,6 +253,13 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Arquivo maior que 5 MB")
     try:
+        with ZipFile(BytesIO(content)) as package:
+            unzipped = sum(item.file_size for item in package.infolist())
+    except BadZipFile:
+        raise HTTPException(status_code=400, detail="Arquivo inválido: envie uma planilha .xlsx")
+    if unzipped > MAX_UNZIPPED_BYTES:
+        raise HTTPException(status_code=413, detail="Planilha grande demais. Divida em arquivos menores.")
+    try:
         wb = load_workbook(BytesIO(content), read_only=True, data_only=True)
     except Exception:
         raise HTTPException(status_code=400, detail="Arquivo inválido: envie uma planilha .xlsx")
@@ -263,7 +286,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
 
     for address, extra in db.execute(select(Property.address, Property.extra_data).where(Property.landlord_id == cl.id)):
         remember(address, extra)
-    total_rows = 0
+    total_rows = read_rows = 0
 
     for ws, header_line, cols in sheets:
         sheet = ws.title
@@ -273,6 +296,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
             return row[idx] if idx is not None and idx < len(row) else None
 
         for line, row in enumerate(ws.iter_rows(min_row=header_line + 1, values_only=True), start=header_line + 1):
+            read_rows += 1
+            if read_rows > MAX_READ_ROWS:
+                result["erros"].append({"aba": sheet, "linha": line, "erro": f"Só as primeiras {MAX_READ_ROWS} linhas do arquivo são lidas"})
+                break
             row = list(row or ())
             if not any(_text(c) for c in row):
                 continue
@@ -281,7 +308,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                 result["erros"].append({"aba": sheet, "linha": line, "erro": f"Limite de {MAX_IMPORT_ROWS} linhas atingido"})
                 break
 
-            errors = []
+            errors = ["Texto muito longo"] if any(len(_text(get(row, field))) > MAX_CELL_TEXT for field in cols) else []
             new_client = new_property = None
 
             # ---- cliente (locatário) ----

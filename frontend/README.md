@@ -26,16 +26,21 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 |---|---|
 | `lib/api.ts` | único ponto que chama a API: token, mensagens de erro em português e tipos |
 | `lib/auth.tsx` | login, cadastro, saída e usuário atual |
-| `lib/dashboard.ts` | carrega as listas e calcula o relatório |
+| `lib/dashboard.ts` | carrega as listas e calcula prazos |
+| `lib/csv.ts` | baixa os números de um gráfico em planilha |
 | `lib/format.ts` | máscaras (CPF, CEP, telefone, R$) e datas |
 | `components/marca.tsx` | emblema, fachadas das casas e avisos |
 | `components/inicio.tsx` | página inicial: aluguéis do mês e o que resolver |
+| `components/blocos.tsx` | páginas feitas de blocos que se arrastam, mudam de largura e se escondem |
+| `components/relatorios.tsx` | relatórios por assunto |
+| `components/graficos.tsx` | o gráfico usado em todos eles: colunas, linhas, barras ou tabela |
+| `components/busca.tsx` | busca em imóveis, clientes e serviços (Ctrl+K) |
 | `components/ficha-imovel.tsx` | tudo de um imóvel: contrato, aluguéis, serviços e notas |
-| `components/alugueis.tsx` | situação do aluguel, recebimento e mensagem de cobrança |
+| `components/alugueis.tsx` | situação do aluguel, recebimento, mensagem de cobrança e recibo |
 | `components/modal.tsx` | janela usada em todo o painel |
-| `components/quadro.tsx` | serviços em colunas por situação |
+| `components/quadro.tsx` | serviços e tarefas em colunas que a pessoa cria e ordena |
 | `components/resources.tsx` | imóveis, clientes, contratos, serviços e notas, a partir de uma configuração por recurso |
-| `components/management-pages.tsx` | relatórios e configurações |
+| `components/management-pages.tsx` | escolhe a página do menu; Minha conta |
 | `app/page.tsx` | navegação e janelas gerais |
 | `public/desenhos.svg` | desenhos usados nas páginas |
 

@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, FilePenLine, FileSpreadsheet, Loader2, MessageCircle, Plus, Search, Trash2 } from 'lucide-react'
-import { Carregando, Emblema, Erro, Selo, Titulo, type Tom } from '@/components/marca'
+import { Carregando, Emblema, Erro, PRIORIDADES, Selo, Titulo, type Tom } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { Quadro } from '@/components/quadro'
 import { api, downloadFile, importSpreadsheet, type Contract, type ImportResult, type Note, type NoteEntityType, type Page } from '@/lib/api'
@@ -30,7 +30,7 @@ export type ResourcePageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços
 export type Row = Record<string, any>
 type Option = { value: string; label: string }
 type Values = Record<string, string>
-type Lookups = Pick<AppData, 'properties' | 'clients'>
+type Lookups = Pick<AppData, 'properties' | 'clients' | 'columns'>
 
 type FieldDef = {
   key: string
@@ -39,7 +39,9 @@ type FieldDef = {
   required?: boolean
   optional?: boolean // select que aceita ficar "Não definido"
   options?: Option[]
-  relation?: 'property' | 'client'
+  relation?: 'property' | 'client' | 'column'
+  semOpcao?: string // relation: nome da escolha vazia, quando ela é permitida
+  avancado?: boolean // fica em "Opções avançadas", fechada até alguém abrir
   wide?: boolean
   hint?: string
   placeholder?: string
@@ -106,6 +108,7 @@ export const KIND: Option[] = [
   { value: 'commercial_unit', label: 'Sala comercial' },
   { value: 'warehouse', label: 'Galpão' },
 ]
+export const PLURAL: Record<string, string> = { house: 'Casas', apartment: 'Apartamentos', commercial_unit: 'Salas comerciais', warehouse: 'Galpões' }
 export const PROPERTY_STATUS: Option[] = [
   { value: 'available', label: 'Disponível' },
   { value: 'rented', label: 'Alugado' },
@@ -126,7 +129,7 @@ export const SERVICE_STATUS: Option[] = [
 ]
 export const ENTITY_LABEL: Record<NoteEntityType, string> = { property: 'Imóvel', client: 'Cliente', contract: 'Contrato', service: 'Serviço' }
 
-const propLabel = (lk: Lookups, id: number) => lk.properties.find(p => p.id === id)?.name ?? `Imóvel #${id}`
+const propLabel = (lk: Lookups, id: number | null) => id === null ? 'Sem imóvel' : lk.properties.find(p => p.id === id)?.name ?? `Imóvel #${id}`
 const clientLabel = (lk: Lookups, id: number) => lk.clients.find(c => c.id === id)?.name ?? `Cliente #${id}`
 
 // ----------------------------------------------------------------------
@@ -255,6 +258,8 @@ function describeExtras(extra: Row | null | undefined, cfg: ExtrasCfg | undefine
   return rows
 }
 
+const PRIORIDADE: FieldDef = { key: 'priority', label: 'Prioridade', type: 'select', avancado: true, options: PRIORIDADES, hint: 'Alta e urgente aparecem primeiro nas listas e no Início.' }
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // ======================================================================
@@ -273,6 +278,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       { key: 'kind', label: 'Tipo', type: 'select', required: true, options: KIND },
       { key: 'condominium', label: 'Condomínio ou prédio', type: 'text', wide: true, sugestoes: true, placeholder: 'Edifício Aurora', maxLength: 120, hint: 'Só se fizer parte de um. Imóveis com o mesmo nome ficam juntos.' },
       { key: 'status', label: 'Status', type: 'select', required: true, options: PROPERTY_STATUS },
+      PRIORIDADE,
     ],
     extras: {
       title: 'Detalhes do imóvel',
@@ -286,13 +292,14 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       ['Tipo', labelOf(KIND, r.kind)],
       ['Condomínio', r.condominium || '—'],
       ['Status', labelOf(PROPERTY_STATUS, r.status)],
+      ['Prioridade', PRIORIDADES[r.priority].label],
     ],
-    toForm: r => ({ address: r.address, cep: maskCep(r.cep), kind: r.kind, condominium: r.condominium ?? '', status: r.status }),
+    toForm: r => ({ address: r.address, cep: maskCep(r.cep), kind: r.kind, condominium: r.condominium ?? '', status: r.status, priority: String(r.priority) }),
     toPayload: v => {
       const address = v.address.trim()
       if (address.length < 5) fail('Informe o endereço completo (rua, número e cidade).')
       if (onlyDigits(v.cep).length !== 8) fail('CEP deve ter 8 dígitos. Ex.: 01001-000')
-      return { address, cep: onlyDigits(v.cep), kind: v.kind, condominium: v.condominium.trim() || null, status: v.status }
+      return { address, cep: onlyDigits(v.cep), kind: v.kind, condominium: v.condominium.trim() || null, status: v.status, priority: Number(v.priority) }
     },
   },
 
@@ -375,29 +382,33 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
 
   Serviços: {
     path: 'service',
-    title: 'Serviços',
-    subtitle: 'Consertos e manutenções dos seus imóveis.',
-    newLabel: 'Novo serviço',
-    searchPlaceholder: 'Buscar por serviço ou imóvel...',
+    title: 'Serviços e tarefas',
+    subtitle: 'Consertos dos imóveis e tudo o mais que você precisa lembrar.',
+    newLabel: 'Novo serviço ou tarefa',
+    searchPlaceholder: 'Buscar no quadro...',
     fields: [
-      { key: 'property_id', label: 'Imóvel', type: 'relation', relation: 'property', required: true, wide: true },
-      { key: 'name', label: 'Serviço', type: 'text', required: true, wide: true, placeholder: 'Troca de fechadura', maxLength: 120 },
-      { key: 'description', label: 'Descrição', type: 'text', required: true, wide: true, placeholder: 'Fechadura da porta principal com defeito', maxLength: 300 },
-      { key: 'value', label: 'Valor (R$)', type: 'money', required: true, placeholder: '250,00' },
-      { key: 'status', label: 'Status', type: 'select', required: true, options: SERVICE_STATUS },
+      { key: 'name', label: 'O que precisa ser feito', type: 'text', required: true, wide: true, placeholder: 'Troca de fechadura', maxLength: 120 },
+      { key: 'property_id', label: 'Imóvel', type: 'relation', relation: 'property', semOpcao: 'Sem imóvel', wide: true },
+      { key: 'column_id', label: 'Coluna', type: 'relation', relation: 'column', required: true },
+      { key: 'value', label: 'Valor (R$)', type: 'money', placeholder: '250,00' },
+      { key: 'description', label: 'Descrição', type: 'text', wide: true, placeholder: 'Fechadura da porta principal com defeito', maxLength: 300 },
+      PRIORIDADE,
+      { key: 'due_date', label: 'Prazo', type: 'date', avancado: true },
     ],
     details: (r, lk) => [
-      ['Serviço', r.name],
       ['Imóvel', propLabel(lk, r.property_id)],
-      ['Descrição', r.description],
-      ['Valor', brl(r.value)],
-      ['Status', labelOf(SERVICE_STATUS, r.status)],
+      ['Coluna', lk.columns.find(c => c.id === r.column_id)?.name ?? '—'],
+      ['Valor', r.value ? brl(r.value) : '—'],
+      ['Prioridade', PRIORIDADES[r.priority].label],
+      ['Prazo', r.due_date ? fmtDay(r.due_date) : '—'],
+      ['Descrição', r.description || '—'],
     ],
-    toForm: r => ({ property_id: String(r.property_id), name: r.name, description: r.description, value: moneyToInput(r.value), status: r.status }),
+    toForm: r => ({ property_id: r.property_id === null ? '' : String(r.property_id), name: r.name, description: r.description, value: r.value ? moneyToInput(r.value) : '', column_id: String(r.column_id), priority: String(r.priority), due_date: r.due_date ?? '' }),
     toPayload: v => {
-      const value = parseMoney(v.value)
-      if (!(value > 0)) fail('O valor do serviço deve ser maior que zero.')
-      return { property_id: Number(v.property_id), name: v.name.trim(), description: v.description.trim(), value, status: v.status }
+      if (!v.name.trim()) fail('Escreva o que precisa ser feito.')
+      const value = v.value ? parseMoney(v.value) : 0
+      if (!(value >= 0)) fail('Valor inválido. Ex.: 250,00')
+      return { property_id: v.property_id ? Number(v.property_id) : null, name: v.name.trim(), description: v.description.trim(), value, column_id: Number(v.column_id), priority: Number(v.priority), due_date: v.due_date || null }
     },
   },
 }
@@ -652,7 +663,7 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
       <span className="font-semibold">{f.label}{!f.required && !f.hint && <span className="font-normal text-cinza"> (opcional)</span>}</span>
       {isSelect ? (
         <select required={f.required} value={value} onChange={e => set(name, e.target.value)} className="campo">
-          {f.type === 'relation' && <option value="">Selecione</option>}
+          {f.type === 'relation' && f.relation !== 'column' && <option value="">{f.semOpcao ?? 'Selecione'}</option>}
           {f.optional && <option value="">Não definido</option>}
           {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -672,7 +683,7 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
         />
       )}
       {f.hint && <span className="text-[14px] text-cinza">{f.hint}</span>}
-      {f.type === 'relation' && options.length === 0 && (
+      {f.type === 'relation' && f.required && options.length === 0 && (
         <span className="text-[14px] font-semibold text-telha">Cadastre {f.relation === 'property' ? 'um imóvel' : 'um cliente'} primeiro.</span>
       )}
     </label>
@@ -683,10 +694,11 @@ export function FormModal({ page, row, preset, detalhes = false, lookups, onClos
   const def = RESOURCES[page]
   const [values, setValues] = useState<Values>(() => {
     if (row) return { ...def.toForm(row), ...(def.extras ? extrasToForm(row.extra_data, def.extras.allDefs) : {}) }
-    return { ...Object.fromEntries(def.fields.map(f => [f.key, f.type === 'select' ? f.options![0].value : ''])), ...preset }
+    return { ...Object.fromEntries(def.fields.map(f => [f.key, f.key === 'priority' ? '1' : f.relation === 'column' ? String(lookups.columns[0]?.id ?? '') : f.type === 'select' ? f.options![0].value : ''])), ...preset }
   })
   // a parte opcional começa aberta se pedirem ou se o registro já tiver algum extra salvo
   const [showAdvanced, setShowAdvanced] = useState(() => detalhes || !!row && !!def.extras?.advanced && Object.keys(extrasToForm(row.extra_data, def.extras.allDefs)).length > 0)
+  const [maisOpcoes, setMaisOpcoes] = useState(() => !!row && (row.priority !== undefined && row.priority !== 1 || !!row.due_date))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (key: string, value: string) => setValues(prev => ({ ...prev, [key]: value }))
@@ -696,7 +708,11 @@ export function FormModal({ page, row, preset, detalhes = false, lookups, onClos
       ? f.options!
       : f.relation === 'property'
         ? lookups.properties.map(p => ({ value: String(p.id), label: p.name }))
-        : lookups.clients.map(c => ({ value: String(c.id), label: c.name }))
+        : f.relation === 'column'
+          ? lookups.columns.map(c => ({ value: String(c.id), label: c.name }))
+          : lookups.clients.map(c => ({ value: String(c.id), label: c.name }))
+  const campo = (f: FieldDef) => <FormField key={f.key} f={f} name={f.key} values={values} set={set} options={f.type === 'select' || f.type === 'relation' ? optionsFor(f) : []} />
+  const avancados = def.fields.filter(f => f.avancado)
 
   const extraDefs = def.extras?.defsFor(values) ?? []
 
@@ -719,10 +735,10 @@ export function FormModal({ page, row, preset, detalhes = false, lookups, onClos
   }
 
   return (
-    <Modal title={row ? `Editar ${def.title.toLowerCase()}` : def.newLabel} onClose={onClose}>
+    <Modal title={row ? def.newLabel.replace('Novo', 'Editar') : def.newLabel} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
-          {def.fields.map(f => <FormField key={f.key} f={f} name={f.key} values={values} set={set} options={f.type === 'select' || f.type === 'relation' ? optionsFor(f) : []} />)}
+          {def.fields.filter(f => !f.avancado).map(campo)}
         </div>
 
         <datalist id="condominios">{condominiosDe(lookups.properties).map(c => <option key={c.chave} value={c.nome} />)}</datalist>
@@ -742,6 +758,15 @@ export function FormModal({ page, row, preset, detalhes = false, lookups, onClos
                 {extraDefs.map(f => <FormField key={f.key} f={f} name={`x_${f.key}`} values={values} set={set} options={f.options ?? []} />)}
               </div>
             )}
+          </div>
+        )}
+
+        {avancados.length > 0 && (
+          <div className="mx-6 border-t border-linha py-4">
+            <button type="button" onClick={() => setMaisOpcoes(!maisOpcoes)} aria-expanded={maisOpcoes} className="flex w-full items-center justify-between py-1 text-left font-semibold">
+              Opções avançadas<ChevronDown className={`size-4 transition ${maisOpcoes ? 'rotate-180' : ''}`} />
+            </button>
+            {maisOpcoes && <div className="mt-4 grid gap-4 sm:grid-cols-2">{avancados.map(campo)}</div>}
           </div>
         )}
 
@@ -828,7 +853,7 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
   const linhas = data ? linhasDe(page, data).filter(l => (!status.length || status.includes(l.row.status)) && semAcento(l.busca).includes(termo)) : []
   const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA))
   const atual = Math.min(pagina, paginas) // a última página pode sumir depois de uma exclusão
-  const servicos = data?.services.filter(x => semAcento(`${x.name} ${propLabel(data, x.property_id)}`).includes(termo)) ?? []
+  const quadro = useMemo(() => (data && termo ? { ...data, services: data.services.filter(x => semAcento(`${x.name} ${x.description} ${propLabel(data, x.property_id)}`).includes(termo)) } : data), [data, termo])
 
   return (
     <>
@@ -838,10 +863,8 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
 
       {!data ? (
         <Carregando />
-      ) : registros.length === 0 ? (
-        <>
-          <EmptyState title={`Nenhum registro em ${def.title.toLowerCase()} ainda`} action={novo} />
-        </>
+      ) : registros.length === 0 && page !== 'Serviços' ? (
+        <EmptyState title={`Nenhum registro em ${def.title.toLowerCase()} ainda`} action={novo} />
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -857,7 +880,7 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
           </div>
 
           {page === 'Serviços' ? (
-            <Quadro data={{ ...data, services: servicos }} onOpen={s => setAberto(s.id)} onChanged={onChanged} />
+            <Quadro data={quadro!} filtrando={!!termo} onOpen={s => setAberto(s.id)} onChanged={onChanged} />
           ) : linhas.length === 0 ? (
             <p className="painel px-5 py-8 text-center text-cinza">Nada encontrado{termo ? ' com essa busca' : ' neste filtro'}.</p>
           ) : (

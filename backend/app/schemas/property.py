@@ -1,29 +1,32 @@
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict
 from datetime import datetime
 from typing import Annotated, Optional
-from app.core.enums import PropertyKind, PropertyStatus
+from app.core.enums import Priority, PropertyKind, PropertyStatus
+from app.core.text import ExtraData, text
 
 def _clean(value):
     """Tira espaços sobrando; vazio vira None."""
     return " ".join(value.split()) or None if isinstance(value, str) else value
 
-CondominiumName = Annotated[Optional[Annotated[str, Field(max_length=120)]], BeforeValidator(_clean)]
+CondominiumName = Annotated[Optional[text(120)], BeforeValidator(_clean)]
 
 class SchemaPropertyCreate(BaseModel):
-    address: str
-    cep: str
+    address: text(300, min_length=1)
+    cep: text(20)
     kind: PropertyKind
     status: PropertyStatus
     condominium: CondominiumName = None
-    extra_data: Optional[dict] = None
+    priority: Priority = Priority.NORMAL
+    extra_data: ExtraData = None
 
 class SchemaPropertyUpdate(BaseModel):
-    address: str
-    cep: str
+    address: text(300, min_length=1)
+    cep: text(20)
     kind: PropertyKind
     status: PropertyStatus
     condominium: CondominiumName = None
-    extra_data: Optional[dict] = None
+    priority: Priority = Priority.NORMAL
+    extra_data: ExtraData = None
 
 class SchemaPropertyStatus(BaseModel):
     status: PropertyStatus
@@ -36,6 +39,7 @@ class SchemaPropertyResponse(BaseModel):
     kind: PropertyKind
     status: PropertyStatus
     condominium: Optional[str] = None
+    priority: int
     unit: str
     name: str
     extra_data: Optional[dict] = None

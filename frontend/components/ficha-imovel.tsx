@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { MessageCircle, Plus, Trash2 } from 'lucide-react'
-import { Cobranca, desfazer, nomeDoMes, receber, SeloAluguel } from '@/components/alugueis'
-import { Carregando, Erro, Selo } from '@/components/marca'
+import { Cobranca, desfazer, nomeDoMes, receber, Recibo, SeloAluguel } from '@/components/alugueis'
+import { Carregando, Erro, Selo, SeloPrioridade } from '@/components/marca'
 import { Modal } from '@/components/modal'
-import { excluirRegistro, FormModal, KIND, labelOf, linkWhatsApp, RecordNotes, SeloContrato, SeloImovel, SERVICE_STATUS, type ResourcePageKey } from '@/components/resources'
+import { excluirRegistro, FormModal, KIND, labelOf, linkWhatsApp, RecordNotes, SeloContrato, SeloImovel, type ResourcePageKey } from '@/components/resources'
 import { api, type Rent } from '@/lib/api'
 import { contratoAtivoDe, type AppData } from '@/lib/dashboard'
 import { brl, fmtDay, maskCep, maskMoney, maskPhone, moneyToInput, parseMoney } from '@/lib/format'
@@ -35,6 +35,7 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
   const [form, setForm] = useState<{ page: ResourcePageKey; row: Record<string, unknown> | null } | null>(null)
   const [recebendo, setRecebendo] = useState<string | null>(null)
   const [cobrar, setCobrar] = useState<Rent | null>(null)
+  const [recibo, setRecibo] = useState<Rent | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
 
   if (form) return <FormModal page={form.page} row={form.row} preset={form.row ? undefined : { property_id: String(id) }} lookups={data} onClose={() => setForm(null)} onSaved={() => { setForm(null); onChanged() }} />
   if (cobrar) return <Cobranca r={cobrar} onClose={() => setCobrar(null)} />
+  if (recibo) return <Recibo r={recibo} onClose={() => setRecibo(null)} />
 
   const contrato = contratoAtivoDe(data, id)
   const cliente = contrato && data.clients.find(c => c.id === contrato.client_id)
@@ -75,6 +77,7 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-4 text-cinza">
         {imovel.address !== imovel.name && <span className="w-full">{imovel.address}</span>}
         <SeloImovel status={imovel.status} />
+        <SeloPrioridade priority={imovel.priority} />
         <span>{labelOf(KIND, imovel.kind)}</span>
         {imovel.cep && <span>CEP {maskCep(imovel.cep)}</span>}
       </div>
@@ -111,7 +114,10 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
               <li key={chave} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-linha py-2.5 not-first:border-t">
                 <span className="min-w-0"><span className="block">{nomeDoMes(r.month)} <span className="tabular-nums text-cinza">{brl(r.value)}</span></span>{r.charges > 0 && <span className="block text-[14px] text-cinza">Inclui {brl(r.charges)} de {r.charges_label ?? 'IPTU e condomínio'}</span>}<SeloAluguel r={r} /></span>
                 {recebendo === chave ? null : r.status === 'paid' ? (
-                  <button disabled={ocupado} onClick={() => window.confirm('Desfazer este recebimento?') && executar(() => desfazer(r.payment_id!))} className="botao botao-leve text-cinza">Desfazer</button>
+                  <span className="flex">
+                    <button disabled={ocupado} onClick={() => window.confirm('Desfazer este recebimento?') && executar(() => desfazer(r.payment_id!))} className="botao botao-leve px-2.5 text-cinza">Desfazer</button>
+                    <button onClick={() => setRecibo(r)} className="botao botao-leve px-2.5">Recibo</button>
+                  </span>
                 ) : (
                   <span className="flex gap-2">
                     {r.status === 'late' && <button onClick={() => setCobrar(r)} className="botao botao-leve">Cobrar</button>}
@@ -126,14 +132,14 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
       </section>
 
       <section className={secao}>
-        <div className="flex items-center justify-between"><h3 className="font-semibold">Serviços</h3><button onClick={() => setForm({ page: 'Serviços', row: null })} className="botao botao-leve -mr-3"><Plus className="size-4.5" />Serviço</button></div>
+        <div className="flex items-center justify-between"><h3 className="font-semibold">Serviços e tarefas</h3><button onClick={() => setForm({ page: 'Serviços', row: null })} className="botao botao-leve -mr-3"><Plus className="size-4.5" />Adicionar</button></div>
         {servicos.length === 0 && <p className="text-cinza">Nenhum serviço.</p>}
         <ul>
           {servicos.map(s => (
             <li key={s.id} className="border-linha not-first:border-t">
               <button onClick={() => setForm({ page: 'Serviços', row: s })} className="flex w-full flex-wrap items-center justify-between gap-x-3 py-2.5 text-left">
-                <span className="min-w-0 flex-1 truncate">{s.name} <span className="tabular-nums text-cinza">{brl(s.value)}</span></span>
-                <Selo tom={s.status === 'completed' ? 'ok' : s.status === 'pending' ? 'aviso' : 'neutro'}>{labelOf(SERVICE_STATUS, s.status)}</Selo>
+                <span className="min-w-0 flex-1 truncate">{s.name} {s.value > 0 && <span className="tabular-nums text-cinza">{brl(s.value)}</span>}</span>
+                <Selo tom={s.status === 'completed' ? 'ok' : s.status === 'pending' ? 'aviso' : 'neutro'}>{data.columns.find(c => c.id === s.column_id)?.name}</Selo>
               </button>
             </li>
           ))}

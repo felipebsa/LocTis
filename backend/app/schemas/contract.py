@@ -1,26 +1,29 @@
 from pydantic import BaseModel, ConfigDict
-from typing import Optional
+from typing import Annotated, Optional
 from datetime import datetime
 from app.core.enums import ContractStatus
 from app.core.money import MoneyInput
+from app.core.text import ExtraData, SensibleYear
+
+ContractDate = Annotated[datetime, SensibleYear]
 
 class SchemaContractCreate(BaseModel):
     property_id: int
     client_id: int
     value: MoneyInput
-    start_date: datetime
-    end_date: datetime
+    start_date: ContractDate
+    end_date: ContractDate
     status: ContractStatus
-    extra_data: Optional[dict]
+    extra_data: ExtraData
 
 class SchemaContractUpdate(BaseModel):
     property_id: int
     client_id: int
     value: MoneyInput
-    start_date: datetime
-    end_date: datetime
+    start_date: ContractDate
+    end_date: ContractDate
     status: ContractStatus
-    extra_data: Optional[dict]
+    extra_data: ExtraData
 
 class SchemaContractStatus(BaseModel):
     status: ContractStatus

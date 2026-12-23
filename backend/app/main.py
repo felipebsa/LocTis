@@ -1,9 +1,12 @@
 import os
 
+from app.core.environment import PRODUCTION
 from app.core.request_queue import RequestQueue
 from app.database import Base, engine
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import DataError
 
 #routers
 from app.routes.landlord import router as landlord_router
@@ -16,6 +19,7 @@ from app.routes.excel import router as excel_router
 from app.routes.payment import router as payment_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.tax import router as tax_router
+from app.routes.board import router as board_router
 
 #models
 from app.models.landlord import  Landlord
@@ -25,8 +29,10 @@ from app.models.client import Client
 from app.models.contract import Contract
 from app.models.note import Note
 from app.models.payment import Payment
+from app.models.board import BoardColumn
 
-app = FastAPI()
+# /docs ajuda a desenvolver; no ar, só mostraria a API inteira para quem passar
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None) if PRODUCTION else FastAPI()
 
 app.add_middleware(RequestQueue)
 
@@ -40,6 +46,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# valor que não cabe na coluna, como um id com 20 dígitos
+@app.exception_handler(DataError)
+def invalid_data(request, error):
+    return JSONResponse({"detail": "Invalid data"}, 422)
 
 # o provedor de hospedagem usa esta rota para saber se a API está no ar
 @app.get("/health", tags=["health"])
@@ -57,3 +68,4 @@ app.include_router(excel_router)
 app.include_router(payment_router)
 app.include_router(dashboard_router)
 app.include_router(tax_router)
+app.include_router(board_router)

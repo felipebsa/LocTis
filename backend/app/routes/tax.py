@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal
 from typing import Optional
 
@@ -10,6 +9,7 @@ from app.core.enums import ContractStatus
 from app.core.rent import next_month, owner_costs, today
 from app.core.security import get_current_user
 from app.core.tax import CONSUMPTION_TAX_PROPERTIES, CONSUMPTION_TAX_YEARLY_RENT, MINIMUM_PAYMENT, monthly_tax, payment_deadline, table_year
+from app.core.text import SensibleDate
 from app.database import get_db
 from app.models.client import Client
 from app.models.contract import Contract
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/tax", tags=["tax"])
 
 
 @router.get("", response_model=SchemaTax)
-def tax(month: Optional[date] = None, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+def tax(month: Optional[SensibleDate] = None, db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """Impostos do mês em que o dinheiro entrou, que pode ser outro que não o mês do aluguel."""
     month = (month or today()).replace(day=1)
     rows = db.execute(

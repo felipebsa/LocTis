@@ -4,10 +4,12 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 
 import app.main  # noqa: F401  carrega todos os models
-from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus
+from app.core.board import add_default_columns
+from app.core.enums import ContractStatus, Priority, PropertyKind, PropertyStatus, ServiceStatus
 from app.core.rent import charges, due_date, first_tracked_month, next_month, today
 from app.core.security import hash_password
 from app.database import SessionLocal
+from app.models.board import BoardColumn
 from app.models.client import Client
 from app.models.contract import Contract
 from app.models.landlord import Landlord
@@ -30,10 +32,10 @@ RENTALS = [
 COMPANIES = {"Studio Castro", "Oficina Nunes"}  # pagam com CNPJ
 VACANT = [("Rua Marechal Deodoro, 1252", "HOUSE", None, {}), ("Rua Bela Vista, 1971", "APARTMENT", "Edifício Bela Vista", {"numero": "53", "bloco": "B"})]
 SERVICES = [
-    (5, "Vazamento na cozinha", 600, "PENDING"),
-    (1, "Pintura da fachada", 1500, "IN_PROGRESS"),
-    (3, "Troca de fechadura", 180, "PENDING"),
-    (0, "Revisão elétrica", 450, "COMPLETED"),
+    (5, "Vazamento na cozinha", 600, "PENDING", Priority.URGENT),
+    (1, "Pintura da fachada", 1500, "IN_PROGRESS", Priority.NORMAL),
+    (3, "Troca de fechadura", 180, "PENDING", Priority.LOW),
+    (0, "Revisão elétrica", 450, "COMPLETED", Priority.NORMAL),
 ]
 
 
@@ -43,6 +45,12 @@ def main():
             return print(f"A conta já existe. Entre com {EMAIL} / {PASSWORD}")
         landlord = Landlord(name="Helena Prado", email=EMAIL, password_hash=hash_password(PASSWORD))
         db.add(landlord)
+        db.flush()
+        columns = {c.status: c for c in add_default_columns(db, landlord.id)}
+        quote = BoardColumn(landlord_id=landlord.id, name="Aguardando orçamento", status=ServiceStatus.PENDING, position=1)
+        for column in list(columns.values())[1:]:
+            column.position += 1
+        db.add(quote)
         db.flush()
 
         now, properties = today(), []
@@ -72,8 +80,9 @@ def main():
 
         for address, kind, condominium, details in VACANT:
             db.add(Property(landlord_id=landlord.id, address=f"{address} - Centro, Jundiaí/SP", cep="13201000", kind=PropertyKind[kind], status=PropertyStatus.AVAILABLE, condominium=condominium, extra_data=details or None))
-        for index, name, value, status in SERVICES:
-            db.add(Service(landlord_id=landlord.id, property_id=properties[index].id, name=name, description="Exemplo", value=value, status=ServiceStatus[status]))
+        for index, name, value, status, priority in SERVICES:
+            db.add(Service(landlord_id=landlord.id, property_id=properties[index].id, name=name, description="Exemplo", value=value, status=ServiceStatus[status], column_id=columns[ServiceStatus[status]].id, priority=priority))
+        db.add(Service(landlord_id=landlord.id, name="Renovar o seguro dos imóveis", description="Pedir proposta a duas corretoras", value=0, status=ServiceStatus.PENDING, column_id=quote.id, priority=Priority.HIGH, due_date=now + timedelta(days=6)))
         db.commit()
         print(f"Conta criada. Entre com {EMAIL} / {PASSWORD}")
 

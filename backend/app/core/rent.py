@@ -34,6 +34,16 @@ def due_date(contract: Contract, month: date) -> date | None:
     return due
 
 
+def next_anniversary(contract: Contract, now: date) -> date | None:
+    """Próximo aniversário do contrato, quando o aluguel pode ser reajustado. None se ele acaba antes ou no mesmo dia."""
+    start = contract.start_date.date()
+    for year in (max(now.year, start.year + 1), max(now.year, start.year + 1) + 1):
+        day = start.replace(year=year, day=min(start.day, monthrange(year, start.month)[1]))
+        if day >= now:
+            return day if day < contract.end_date.date() else None
+    return None
+
+
 def first_tracked_month(contract: Contract) -> date:
     """O controle começa no mês em que o contrato foi cadastrado: meses anteriores não viram atraso."""
     created = contract.created_at.replace(tzinfo=timezone.utc).astimezone(BRASILIA).date()
@@ -78,6 +88,7 @@ def build_rent(contract: Contract, prop: Property, client_name: str, client_phon
         "contract_id": contract.id,
         "property_id": contract.property_id,
         "property_name": prop.name,
+        "priority": prop.priority,
         "client_name": client_name,
         "client_phone": client_phone,
         "month": month,

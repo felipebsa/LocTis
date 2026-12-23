@@ -80,6 +80,13 @@ dialog::backdrop { background: #0a2a33b3; }
 dialog[open] { animation: abre .2s var(--ease-sai); }
 @keyframes abre { from { opacity: 0; transform: translateY(8px); } }
 
+/* Imprimir um recibo mostra só o papel. */
+@media print {
+  body:has(.recibo) :not(:has(.recibo), .recibo, .recibo *) { display: none; }
+  dialog:has(.recibo) { position: absolute; inset: 0 0 auto; margin: 0; max-width: none; max-height: none; width: 100%; }
+  .recibo { border: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

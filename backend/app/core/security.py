@@ -1,7 +1,7 @@
 import hashlib
 from datetime import datetime, timedelta, timezone
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+import jwt
 from fastapi import Depends
 import os
 from dotenv import load_dotenv
@@ -44,12 +44,19 @@ def create_access_token(landlord: Landlord) -> str:
 def create_reset_token(landlord: Landlord) -> str:
     return create_token(landlord, "reset", RESET_TOKEN_EXPIRE_MINUTES)
 
-def landlord_from_token(token: str, use: str, db: Session) -> Landlord | None:
+def read_token(token: str) -> dict | None:
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
+    except jwt.InvalidTokenError:
         return None
-    if payload.get("use") != use:
+
+def has_valid_signature(token: str) -> bool:
+    """Conferência rápida, sem banco. Quem decide se o login vale é get_current_user."""
+    return read_token(token) is not None
+
+def landlord_from_token(token: str, use: str, db: Session) -> Landlord | None:
+    payload = read_token(token)
+    if payload is None or payload.get("use") != use:
         return None
     landlord = db.get(Landlord, int(payload["sub"]))
     if landlord is None or payload.get("pwd") != password_mark(landlord):
@@ -59,8 +66,13 @@ def landlord_from_token(token: str, use: str, db: Session) -> Landlord | None:
 def hash_password(password: str):
     return pwd_context.hash(password)
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+# conferida quando a conta não existe, para a resposta demorar o mesmo que com uma conta de verdade
+FAKE_HASH = hash_password("nenhuma conta usa esta senha")
+
+def verify_password(plain_password: str, landlord: Landlord | None) -> bool:
+    possible = landlord is not None and len(plain_password.encode(errors="replace")) <= 72 and "\0" not in plain_password
+    matches = pwd_context.verify(plain_password if possible else "x", landlord.password_hash if possible else FAKE_HASH)
+    return possible and matches
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     landlord = landlord_from_token(token, "access", db)

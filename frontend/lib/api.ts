@@ -2,7 +2,7 @@
 // Configure a URL em .env.local: NEXT_PUBLIC_API_URL=http://localhost:8000
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
-const TOKEN_KEY = 'loctis_token'
+export const TOKEN_KEY = 'loctis_token'
 
 // ---------- token ----------
 export const token = {
@@ -29,12 +29,19 @@ export class ApiError extends Error {
 const TRANSLATIONS: Record<string, string> = {
   'Invalid credentials': 'E-mail ou senha incorretos',
   'Too many login attempts': 'Muitas tentativas de login. Espere 15 minutos e tente de novo.',
+  'Wrong password': 'A senha atual não confere.',
+  'Too many requests': 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  'Request too large': 'O texto ou arquivo enviado é grande demais.',
+  'Request timeout': 'O envio demorou demais. Confira a internet e tente de novo.',
   'Email already registered': 'Este e-mail já está cadastrado',
   'CPF already registered for this landlord': 'Já existe um cliente com este CPF',
   'Property not found': 'Imóvel não encontrado',
   'Client not found': 'Cliente não encontrado',
   'Contract not found': 'Contrato não encontrado',
   'Service not found': 'Serviço não encontrado',
+  'Column not found': 'Coluna não encontrada',
+  'Last column of this status': 'O quadro precisa de pelo menos uma coluna com este significado. Crie outra antes.',
+  'Too many columns': 'O quadro já tem 20 colunas, que é o máximo.',
   'Note not found': 'Nota não encontrada',
   'Payment not found': 'Pagamento não encontrado',
   'Rent already received in this month': 'O aluguel deste mês já foi marcado como recebido.',
@@ -151,7 +158,9 @@ export function importSpreadsheet(file: File) {
 // ---------- tipos (espelham os schemas Pydantic do backend) ----------
 export type Page<T> = { items: T[]; page_atual: number; page_max: number; total: number }
 
-export type User = { id: number; name: string; email: string; created_at: string }
+export type PaginaComBlocos = 'inicio' | 'financeiro' | 'imoveis' | 'clientes' | 'contratos' | 'servicos'
+export type BlocoSalvo = { id: string; visible: boolean; size: number }
+export type User = { id: number; name: string; email: string; preferences: Partial<Record<PaginaComBlocos, BlocoSalvo[]>> | null; created_at: string }
 
 export type NoteEntityType = 'property' | 'client' | 'contract' | 'service'
 
@@ -171,6 +180,7 @@ export type Rent = {
   contract_id: number
   property_id: number
   property_name: string
+  priority: number
   client_name: string
   client_phone: string | null
   month: string
@@ -188,8 +198,9 @@ export type Dashboard = {
   rents: Rent[]
   previous_late: Rent[]
   ending_contracts: { id: number; property_id: number; property_name: string; client_name: string; end_date: string }[]
-  pending_services: { id: number; name: string; property_name: string }[]
-  vacant_properties: { id: number; name: string }[]
+  adjustments: { id: number; property_id: number; property_name: string; client_name: string; date: string; index: string | null }[]
+  pending_services: { id: number; name: string; property_name: string | null; priority: number; due_date: string | null }[]
+  vacant_properties: { id: number; name: string; priority: number }[]
   counts: { properties: number; clients: number; contracts: number; services: number }
 }
 

@@ -24,6 +24,13 @@ class ServiceStatus(enum.Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
+# prioridade de serviços e imóveis; número para o banco ordenar
+class Priority(enum.IntEnum):
+    LOW = 0
+    NORMAL = 1
+    HIGH = 2
+    URGENT = 3
+
 class NoteEntityType(enum.Enum):
     PROPERTY = "property"
     CLIENT = "client"

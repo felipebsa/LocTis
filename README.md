@@ -63,10 +63,11 @@ This project was built to study concepts used in real backend systems:
 * [x] Protected routes
 * [x] Landlord registration with email format and password length validation (8 characters to 72 bytes)
 * [x] Case-insensitive email
-* [x] Login attempts limited to 10 per email every 15 minutes
+* [x] Limits on login, sign-up and recovery attempts, by account and by network address
 * [x] `GET /auth/me`
 * [x] Password recovery by email, with a single-use link (needs a Resend account)
-* [x] Changing the password ends the previous sessions
+* [x] Password change that ends the previous sessions
+* [x] Account deletion, with all of its data
 
 ### Property Management
 
@@ -97,6 +98,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Service CRUD
 * [x] Services by property
 * [x] Services by property and status
+* [x] Board with custom columns, free cards, drag and drop, priority and due date
 * [x] Ownership validation when changing the property
 
 ### Rent Payments
@@ -106,6 +108,8 @@ This project was built to study concepts used in real backend systems:
 * [x] Late rents from previous months
 * [x] Payment reminder ready to send on WhatsApp
 * [x] Property status follows its active contract
+* [x] Reminder of the yearly rent adjustment
+* [x] Rent receipt to print or send on WhatsApp
 
 ### Notes
 
@@ -121,6 +125,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Automated tests with pytest
 * [x] Pagination and filtering
 * [x] Request queue sized to the database connections, so simultaneous access does not stop the API
+* [x] Size and time limits for every request
 
 ### Frontend
 
@@ -129,8 +134,9 @@ This project was built to study concepts used in real backend systems:
 * [x] Search, filters and pagination
 * [x] Input masks and validation
 * [x] Dashboard using real API data
-* [x] Financial reports
-* [x] CSV export
+* [x] Reports on finances, properties, clients, contracts and services, as charts, tables or CSV
+* [x] Home page and reports made of blocks that can be moved, resized and hidden
+* [x] Search across properties, clients and services
 * [x] Excel export (all resources) and import (clients and properties)
 * [x] Properties grouped by category, with the units of each condominium together
 * [x] Property tax (IPTU) and condominium fees in the monthly charge, by who pays them
@@ -179,7 +185,9 @@ http://localhost:8000/docs
 | Service  | `POST /service/register`, `GET /service/get/all`, `GET /service/get/id/{id}`, `GET /service/get/status/{status}`, `GET /service/get/property/{property_id}`, `GET /service/get/property/{property_id}/status/{status}`, `PUT /service/update/put/{id}`, `PATCH /service/update/patch/{id}`, `DELETE /service/delete/{id}` |
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
 | Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}` |
-| Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents` |
+| Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents`, `GET /dashboard/rents?start=2026-01-01&end=2026-12-01` |
+| Board    | `GET\|POST /board/columns`, `PUT /board/columns/order`, `PUT\|DELETE /board/columns/{id}`, `POST /board/columns/{id}/sort`, `PATCH /board/cards/{id}` |
+| Account  | `PUT /auth/preferences`, `PUT /auth/password`, `POST /auth/delete` |
 | Tax      | `GET /tax?month=2026-12-01` |
 | Excel    | `GET /excel/export`, `GET /excel/template`, `POST /excel/import` |
 
@@ -359,7 +367,10 @@ The API, the dashboard and the landing page are deployed as three separate servi
 | API       | `TOKEN_EXPIRED`       | Session length in minutes                                                   |
 | API       | `CORS_ORIGINS`        | Dashboard address, such as `https://app.example.com`, with no trailing slash |
 | API       | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | Optional, for password recovery: Resend key, sender on a verified domain and dashboard address |
+| API       | `CLIENT_IP_HEADER`    | Only outside Railway: header in which the hosting proxy writes the visitor's address, such as `x-real-ip`. The proxy must discard the value sent by the visitor |
+| API       | `ENVIRONMENT`         | Only outside Railway: `production`, which turns off `/docs`                 |
 | Dashboard | `NEXT_PUBLIC_API_URL` | API address                                                                 |
+| Dashboard | `NEXT_PUBLIC_COOKIE_DOMAIN` | Domain shared with the landing page, such as `example.com`, so that it can greet who is signed in |
 | Landing   | `NEXT_PUBLIC_APP_URL` | Dashboard address                                                           |
 | Landing   | `NEXT_PUBLIC_SITE_URL` | Landing page address                                                       |
 
@@ -373,11 +384,11 @@ The project uses a separate database for tests.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pytest
 ```
 
-The project currently has **184 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **228 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 
