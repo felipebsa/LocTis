@@ -1,14 +1,20 @@
+from datetime import datetime, timedelta
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import client
+
+def day(offset):
+    """Data relativa a hoje, para os testes não vencerem com o tempo."""
+    return (datetime.now() + timedelta(days=offset)).strftime("%Y-%m-%dT00:00:00")
 
 def contract_payload(property_id, client_id, **overrides):
     payload = {
         "property_id": property_id,
         "client_id": client_id,
         "value": 1500.0,
-        "start_date": "2026-01-01T00:00:00",
-        "end_date": "2026-12-31T00:00:00",
+        "start_date": day(-30),
+        "end_date": day(335),
         "status": "active",
         "extra_data": None
     }
@@ -88,7 +94,7 @@ def test_other_landlord_cant_see(auth_headers, auth_headers_other, created_prope
     assert response.status_code == 404
 
 def test_invalid_dates(auth_headers, created_property, created_client):
-    payload = contract_payload(created_property["id"], created_client["id"], start_date="2026-12-31T00:00:00", end_date="2026-01-01T00:00:00")
+    payload = contract_payload(created_property["id"], created_client["id"], start_date=day(365), end_date=day(30))
     response = client.post("/contract/register", json=payload, headers=auth_headers)
     assert response.status_code == 400
 
@@ -114,3 +120,36 @@ def test_delete_client_with_contract_returns_409(auth_headers, created_property,
 
     check = client.get(f"/client/get/id/{created_client['id']}", headers=auth_headers)
     assert check.status_code == 200
+
+def register(headers, prop, cli, **overrides):
+    return client.post("/contract/register", json=contract_payload(prop["id"], cli["id"], **overrides), headers=headers)
+
+def test_active_contracts_cannot_overlap(auth_headers, created_property, created_client):
+    assert register(auth_headers, created_property, created_client).status_code == 201
+    assert register(auth_headers, created_property, created_client, start_date=day(100), end_date=day(500)).status_code == 409
+    # renovação começando no dia em que o anterior termina
+    assert register(auth_headers, created_property, created_client, start_date=day(335), end_date=day(700)).status_code == 201
+
+def test_overlap_is_checked_when_activating_and_editing(auth_headers, created_property, created_client):
+    first = register(auth_headers, created_property, created_client).json()
+    draft = register(auth_headers, created_property, created_client, status="pending").json()
+    response = client.patch(f"/contract/update/patch/{draft['id']}", json={"status": "active"}, headers=auth_headers)
+    assert response.status_code == 409
+    response = client.put(f"/contract/update/put/{draft['id']}", json=contract_payload(created_property["id"], created_client["id"]), headers=auth_headers)
+    assert response.status_code == 409
+    # o próprio contrato não conta como conflito
+    response = client.put(f"/contract/update/put/{first['id']}", json=contract_payload(created_property["id"], created_client["id"], value=1800), headers=auth_headers)
+    assert response.status_code == 200
+
+def test_finished_contract_cannot_be_active(auth_headers, created_property, created_client):
+    dates = {"start_date": day(-400), "end_date": day(-35)}
+    assert register(auth_headers, created_property, created_client, **dates).status_code == 400
+    old = register(auth_headers, created_property, created_client, status="expired", **dates)
+    assert old.status_code == 201
+    response = client.patch(f"/contract/update/patch/{old.json()['id']}", json={"status": "active"}, headers=auth_headers)
+    assert response.status_code == 400
+
+def test_contract_value_keeps_cents_and_is_a_number(auth_headers, created_property, created_client):
+    assert register(auth_headers, created_property, created_client, value=1500.1).json()["value"] == 1500.1
+    assert register(auth_headers, created_property, created_client, status="pending", value=0).status_code == 400
+    assert register(auth_headers, created_property, created_client, status="pending", value="NaN").status_code == 422

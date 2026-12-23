@@ -2,11 +2,12 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional
 from datetime import datetime
 from app.core.enums import ContractStatus
+from app.core.money import MoneyInput
 
 class SchemaContractCreate(BaseModel):
     property_id: int
     client_id: int
-    value: float
+    value: MoneyInput
     start_date: datetime
     end_date: datetime
     status: ContractStatus
@@ -15,7 +16,7 @@ class SchemaContractCreate(BaseModel):
 class SchemaContractUpdate(BaseModel):
     property_id: int
     client_id: int
-    value: float
+    value: MoneyInput
     start_date: datetime
     end_date: datetime
     status: ContractStatus
@@ -30,7 +31,7 @@ class SchemaContractResponse(BaseModel):
     landlord_id: int
     property_id: int
     client_id: int
-    value: float
+    value: float  # número no JSON; um Decimal viraria texto
     start_date: datetime
     end_date: datetime
     status: ContractStatus
