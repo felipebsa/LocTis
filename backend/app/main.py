@@ -1,5 +1,6 @@
 import os
 
+from app.core.request_queue import RequestQueue
 from app.database import Base, engine
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,8 @@ from app.routes.client import router as client_router
 from app.routes.contract import router as contract_router
 from app.routes.note import router as note_router
 from app.routes.excel import router as excel_router
+from app.routes.payment import router as payment_router
+from app.routes.dashboard import router as dashboard_router
 
 #models
 from app.models.landlord import  Landlord
@@ -20,8 +23,11 @@ from app.models.property import Property
 from app.models.client import Client
 from app.models.contract import Contract
 from app.models.note import Note
+from app.models.payment import Payment
 
 app = FastAPI()
+
+app.add_middleware(RequestQueue)
 
 #settings Cors
 origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
@@ -47,3 +53,5 @@ app.include_router(client_router)
 app.include_router(contract_router)
 app.include_router(note_router)
 app.include_router(excel_router)
+app.include_router(payment_router)
+app.include_router(dashboard_router)

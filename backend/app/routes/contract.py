@@ -1,26 +1,26 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from app.database import get_db
 from app.core.security import get_current_user
-from sqlalchemy import select, and_
+from sqlalchemy import delete, select, and_
 from sqlalchemy.orm import Session
 from app.schemas.contract import SchemaContractCreate, SchemaContractResponse, SchemaContractStatus, SchemaContractUpdate
 from app.models.contract import Contract
 from app.models.client import Client
 from app.models.property import Property
-from app.core.enums import ContractStatus, NoteEntityType
+from app.core.enums import ContractStatus, NoteEntityType, PropertyStatus
 from app.core.pagination import Pagination, Page, paginate
+from app.core.rent import today
 from app.core.tenant import delete_entity_notes
+from app.models.payment import Payment
 from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/contract", tags=["contracts"])
 
-BRASILIA = timezone(timedelta(hours=-3))  # o servidor roda em UTC, e o dia vira antes lá
-
 def check_active_contract(db: Session, landlord_id: int, property_id: int, start_date: datetime, end_date: datetime, contract_id: Optional[int] = None):
     """Um contrato ativo não pode já ter terminado nem dividir o período com outro ativo do mesmo imóvel."""
-    if end_date.date() < datetime.now(BRASILIA).date():
+    if end_date.date() < today():
         raise HTTPException(status_code=400, detail="An active contract cannot have an end_date in the past")
 
     # trava o imóvel até o commit: dois cadastros simultâneos não passam juntos pela conferência
@@ -36,6 +36,18 @@ def check_active_contract(db: Session, landlord_id: int, property_id: int, start
         query = query.where(Contract.id != contract_id)
     if db.execute(query.limit(1)).scalar_one_or_none() is not None:
         raise HTTPException(status_code=409, detail="Property already has an active contract in this period")
+
+def sync_property_status(db: Session, property_id: int):
+    """Imóvel com contrato ativo fica alugado; sem nenhum, volta a ficar disponível. Manutenção e inativo são escolha do dono."""
+    db.flush()
+    db_property = db.get(Property, property_id)
+    has_active = db.execute(
+        select(Contract.id).where(and_(Contract.property_id == property_id, Contract.status == ContractStatus.ACTIVE)).limit(1)
+    ).scalar_one_or_none() is not None
+    if has_active:
+        db_property.status = PropertyStatus.RENTED
+    elif db_property.status == PropertyStatus.RENTED:
+        db_property.status = PropertyStatus.AVAILABLE
 
 @router.post("/register", status_code=201, response_model=SchemaContractResponse)
 def contract_create(contract: SchemaContractCreate, db: Session = Depends(get_db), cl=Depends(get_current_user)):
@@ -64,6 +76,8 @@ def contract_create(contract: SchemaContractCreate, db: Session = Depends(get_db
     )
     db.add(db_contract)
     try:
+        if contract.status == ContractStatus.ACTIVE:  # um rascunho ou contrato antigo não muda o imóvel
+            sync_property_status(db, contract.property_id)
         db.commit()
         db.refresh(db_contract)
     except IntegrityError:
@@ -114,7 +128,11 @@ def delete_contract(id: int, db: Session = Depends(get_db), cl=Depends(get_curre
     if not db_contract:
         raise HTTPException(status_code=404, detail="Contract not found")
     delete_entity_notes(db, NoteEntityType.CONTRACT, id, cl.id)
+    db.execute(delete(Payment).where(Payment.contract_id == id))
+    was_active = db_contract.status == ContractStatus.ACTIVE
     db.delete(db_contract)
+    if was_active:
+        sync_property_status(db, db_contract.property_id)
     db.commit()
     return
 
@@ -137,6 +155,8 @@ def update_by_put_contract(id: int, contract: SchemaContractUpdate, db: Session 
     if contract.status == ContractStatus.ACTIVE:
         check_active_contract(db, cl.id, contract.property_id, contract.start_date, contract.end_date, id)
 
+    affected = {db_contract.property_id, contract.property_id}
+    status_matters = ContractStatus.ACTIVE in (db_contract.status, contract.status)
     db_contract.property_id = contract.property_id
     db_contract.client_id = contract.client_id
     db_contract.value = contract.value
@@ -145,6 +165,9 @@ def update_by_put_contract(id: int, contract: SchemaContractUpdate, db: Session 
     db_contract.status = contract.status
     db_contract.extra_data = contract.extra_data
     try:
+        if status_matters:
+            for property_id in affected:
+                sync_property_status(db, property_id)
         db.commit()
         db.refresh(db_contract)
     except IntegrityError:
@@ -160,7 +183,10 @@ def update_status_patch_contract(id: int, contract: SchemaContractStatus, db: Se
         raise HTTPException(status_code=404, detail="Contract not found")
     if contract.status == ContractStatus.ACTIVE:
         check_active_contract(db, cl.id, db_contract.property_id, db_contract.start_date, db_contract.end_date, id)
+    status_matters = ContractStatus.ACTIVE in (db_contract.status, contract.status)
     db_contract.status = contract.status
+    if status_matters:
+        sync_property_status(db, db_contract.property_id)
     db.commit()
     db.refresh(db_contract)
     return db_contract

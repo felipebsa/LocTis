@@ -10,7 +10,7 @@ class Property(Base):
     __tablename__ = "properties"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
+    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"), index=True)
     address: Mapped[str] = mapped_column()
     cep: Mapped[str] = mapped_column()
     kind: Mapped[PropertyKind] = mapped_column(SQLEnum(PropertyKind)) #enum

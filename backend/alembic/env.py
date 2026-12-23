@@ -10,6 +10,7 @@ from app.models.landlord import Landlord
 from app.models.property import Property
 from app.models.service import Service
 from app.models.note import Note
+from app.models.payment import Payment
 from alembic import context
 
 load_dotenv()

@@ -2,15 +2,8 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from datetime import datetime
 
-class SchemaLandlordCreate(BaseModel):
-    name: str
-    email: EmailStr
+class NewPassword(BaseModel):
     password: str = Field(min_length=8)
-
-    @field_validator("email")
-    @classmethod
-    def lowercase_email(cls, email: str) -> str:
-        return email.lower()
 
     @field_validator("password")
     @classmethod
@@ -19,6 +12,21 @@ class SchemaLandlordCreate(BaseModel):
         if len(password.encode()) > 72:
             raise ValueError("password must have at most 72 bytes")
         return password
+
+class SchemaPasswordForgot(BaseModel):
+    email: EmailStr
+
+class SchemaPasswordReset(NewPassword):
+    token: str
+
+class SchemaLandlordCreate(NewPassword):
+    name: str
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def lowercase_email(cls, email: str) -> str:
+        return email.lower()
 
 class SchemaLandlordResponse(BaseModel):
     id: int

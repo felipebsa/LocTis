@@ -109,3 +109,44 @@ def test_api_does_not_start_with_weak_secret_key(key):
     result = subprocess.run([sys.executable, "-c", "import app.core.security"], env=os.environ | {"SECRET_KEY": key}, capture_output=True, text=True)
     assert result.returncode != 0
     assert "SECRET_KEY" in result.stderr
+
+@pytest.fixture
+def sent_mail(monkeypatch):
+    from app.core import mail
+    for name, value in {"RESEND_API_KEY": "chave", "MAIL_FROM": "Nidaris <oi@example.com>", "APP_URL": "https://app.example.com/"}.items():
+        monkeypatch.setenv(name, value)
+    sent = []
+
+    class Accepted:
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(mail.httpx, "post", lambda url, **request: sent.append(request["json"]) or Accepted())
+    return sent
+
+def test_password_recovery(auth_headers, sent_mail):
+    assert client.post("/auth/forgot", json={"email": "Roberto123@gmail.com"}).status_code == 202
+    [message] = sent_mail
+    assert message["to"] == ["roberto123@gmail.com"]
+    assert "https://app.example.com/#senha=" in message["text"]
+    token = message["text"].split("#senha=")[1].split()[0]
+
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401  # o link não serve de login
+    assert client.post("/auth/reset", json={"token": token, "password": "curta"}).status_code == 422
+    assert client.post("/auth/reset", json={"token": token, "password": "senha-nova"}).status_code == 204
+    assert login("senha-nova").status_code == 200
+    assert login("12345678").status_code == 401
+    assert client.get("/auth/me", headers=auth_headers).status_code == 401  # logins antigos caem
+    assert client.post("/auth/reset", json={"token": token, "password": "outra-senha"}).status_code == 400  # vale uma vez só
+
+def test_forgot_password_does_not_reveal_accounts(sent_mail):
+    assert client.post("/auth/forgot", json={"email": "ninguem@gmail.com"}).status_code == 202
+    assert sent_mail == []
+
+def test_forgot_password_without_mail_settings(monkeypatch):
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    assert client.post("/auth/forgot", json={"email": "roberto123@gmail.com"}).status_code == 503
+
+def test_login_token_cannot_reset_the_password(auth_headers):
+    token = auth_headers["Authorization"].split()[1]
+    assert client.post("/auth/reset", json={"token": token, "password": "senha-nova"}).status_code == 400

@@ -9,8 +9,8 @@ class Service(Base):
     __tablename__ = "services"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
-    property_id: Mapped[int] = mapped_column(ForeignKey("properties.id"))
+    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"), index=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("properties.id"), index=True)
     name: Mapped[str] = mapped_column()
     description: Mapped[str] = mapped_column()
     value: Mapped[Decimal] = mapped_column(Numeric(12, 2))

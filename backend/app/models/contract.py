@@ -11,8 +11,8 @@ class Contract(Base):
     __tablename__ = "contracts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
-    property_id: Mapped[int] = mapped_column(ForeignKey("properties.id"))
+    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"), index=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("properties.id"), index=True)
     client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
     value: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     start_date: Mapped[datetime] = mapped_column()

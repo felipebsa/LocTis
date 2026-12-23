@@ -9,7 +9,7 @@ class Note(Base):
     __tablename__ = "notes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
+    landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"), index=True)
     entity_type: Mapped[NoteEntityType] = mapped_column(SQLEnum(NoteEntityType)) #enum
     entity_id: Mapped[int] = mapped_column()
     content: Mapped[str] = mapped_column(Text)
