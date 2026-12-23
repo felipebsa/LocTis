@@ -61,7 +61,9 @@ This project was built to study concepts used in real backend systems:
 * [x] JWT authentication
 * [x] Password hashing with bcrypt
 * [x] Protected routes
-* [x] Landlord registration with email format and password length validation (8 to 72 characters)
+* [x] Landlord registration with email format and password length validation (8 characters to 72 bytes)
+* [x] Case-insensitive email
+* [x] Login attempts limited to 10 per email every 15 minutes
 * [x] `GET /auth/me`
 
 ### Property Management
@@ -86,6 +88,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Rental values and dates
 * [x] Cross-tenant ownership validation
 * [x] Database constraints for contract dates and values
+* [x] No overlapping active contracts for the same property
 
 ### Service Management
 
@@ -326,7 +329,7 @@ The API, the dashboard and the landing page are deployed as three separate servi
 | Service   | Variable              | Value                                                                       |
 | --------- | --------------------- | --------------------------------------------------------------------------- |
 | API       | `DATABASE_URL`        | Connection URL of the production database                                   |
-| API       | `SECRET_KEY`          | New key: `python -c "import secrets; print(secrets.token_hex(32))"`         |
+| API       | `SECRET_KEY`          | New key, at least 32 characters: `python -c "import secrets; print(secrets.token_hex(32))"`         |
 | API       | `ALGORITHM`           | `HS256`                                                                     |
 | API       | `TOKEN_EXPIRED`       | Session length in minutes                                                   |
 | API       | `CORS_ORIGINS`        | Dashboard address, such as `https://app.example.com`, with no trailing slash |
@@ -348,7 +351,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-The project currently has **106 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **132 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 
@@ -404,7 +407,8 @@ Some features are not part of the current version yet:
 * Notification state is stored locally in the browser.
 * Profile editing is not available yet.
 * Sign-up checks the email format but does not send a confirmation message, and there is no password recovery.
-* Login attempts are not rate limited.
+* The login attempt count is kept in memory, so it resets on restart and is not shared between API instances.
+* A contract's status does not change by itself when its end date passes.
 
 ### Next Steps
 
@@ -412,4 +416,4 @@ Some features are not part of the current version yet:
 * Dedicated summary endpoints for the dashboard
 * Event and change history
 * Profile editing
-* Password recovery, email confirmation and login rate limiting
+* Password recovery and email confirmation
