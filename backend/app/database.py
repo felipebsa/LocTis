@@ -4,7 +4,12 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv()
-engine = create_engine(os.getenv("DATABASE_URL"))
+
+# Alguns provedores entregam a URL como postgres://, que o SQLAlchemy 2 não aceita.
+DATABASE_URL = os.environ["DATABASE_URL"].replace("postgres://", "postgresql://", 1)
+
+# pool_pre_ping: troca conexões que o banco hospedado derrubou por inatividade
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 class Base(DeclarativeBase):
     pass

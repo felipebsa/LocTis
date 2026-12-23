@@ -3,8 +3,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from dotenv import load_dotenv
-import os
-from app.database import Base
+from app.database import Base, DATABASE_URL
 from app.models.client import Client
 from app.models.contract import Contract
 from app.models.landlord import Landlord
@@ -23,7 +22,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL"))
+# "%" é especial na configuração do Alembic e pode aparecer na senha
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
