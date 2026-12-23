@@ -41,7 +41,7 @@ function Item({ bloco, size, organizando, primeiro, ultimo, onMover, onLargura, 
           <button ref={setActivatorNodeRef} {...attributes} {...listeners} className="flex min-h-11 min-w-0 flex-1 cursor-grab touch-manipulation items-center gap-2 px-1.5 text-left font-semibold active:cursor-grabbing" aria-label={`Arrastar ${bloco.titulo}`}>
             <GripVertical className="size-4.5 shrink-0 text-cinza" /><span className="truncate">{bloco.titulo}</span>
           </button>
-          <select value={size} onChange={e => onLargura(Number(e.target.value))} aria-label={`Largura de ${bloco.titulo}`} className="min-h-10 rounded-md bg-transparent px-1 text-[14px] max-xl:hidden">
+          <select value={size} onChange={e => onLargura(Number(e.target.value))} aria-label={`Largura de ${bloco.titulo}`} className="min-h-10 rounded-md bg-transparent px-1 text-[.875rem] max-xl:hidden">
             <option value={1}>Pequeno</option><option value={2}>Médio</option><option value={3}>Inteiro</option>
           </select>
           <button disabled={primeiro} onClick={() => onMover(-1)} className="icone" aria-label={`Subir ${bloco.titulo}`}><ArrowUp className="size-4.5" /></button>

@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { confirmar, Confirmacao } from '@/components/confirmar'
+import { Entrada } from '@/components/entrada'
 import { Busca } from '@/components/busca'
 import { FichaImovel } from '@/components/ficha-imovel'
 import { Inicio } from '@/components/inicio'
@@ -10,8 +12,10 @@ import { Emblema, Erro, Logo } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { FormModal, type ResourcePageKey } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
+import { acompanharAparencia } from '@/lib/aparencia'
 import { useAppData } from '@/lib/dashboard'
-import { Building2, CalendarCheck, ChartColumn, Ellipsis, FileText, Landmark, LogOut, Plus, Search, StickyNote, User, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { SITE_URL } from '@/lib/site'
+import { Building2, CalendarCheck, ChartColumn, Ellipsis, FileText, Landmark, LogOut, Plus, Search, Settings, StickyNote, User, Users, Wrench, type LucideIcon } from 'lucide-react'
 
 type View = 'Início' | PageKey
 
@@ -33,29 +37,41 @@ const NOVOS: { page: ResourcePageKey; label: string; icon: LucideIcon }[] = [
 ]
 
 // Cada página tem um endereço (#imoveis), para o voltar do navegador e o recarregar funcionarem.
-const ENDERECO: Record<View, string> = { Início: '', Imóveis: 'imoveis', Clientes: 'clientes', Contratos: 'contratos', Serviços: 'servicos', Notas: 'notas', Impostos: 'impostos', Relatórios: 'relatorios', Configurações: 'conta' }
+const ENDERECO: Record<View, string> = { Início: '', Imóveis: 'imoveis', Clientes: 'clientes', Contratos: 'contratos', Serviços: 'servicos', Notas: 'notas', Impostos: 'impostos', Relatórios: 'relatorios', Configurações: 'configuracoes', 'Minha conta': 'conta' }
 const paginaDoEndereco = () => (Object.keys(ENDERECO) as View[]).find(v => ENDERECO[v] === location.hash.slice(1).split('/')[0]) ?? 'Início'
 const irPara = (hash: string) => `${location.pathname}${hash ? `#${hash}` : ''}`
 
 export default function Page() {
   const { user, loading, semConexao, tentarDeNovo, logout } = useAuth()
+  // a landing abre o painel com ?entrar ou ?modo=cadastro
+  const [conferir, setConferir] = useState(false)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    setConferir(q.has('entrar') || q.has('modo'))
+    return acompanharAparencia()
+  }, [])
+  // quem entrou agora, digitando a senha, já sabe em qual conta está
+  useEffect(() => {
+    if (!loading && !semConexao && !user) setConferir(false)
+  }, [loading, semConexao, user])
   // link de senha nova aberto com alguém já logado: sai da conta para mostrar o formulário
   useEffect(() => {
     if (user && location.hash.startsWith('#senha=')) logout()
   }, [user, logout])
 
-  if (loading) return <main className="grid min-h-svh place-items-center"><Emblema claro className="size-28" /></main>
+  if (loading) return <main className="grid min-h-svh place-items-center"><Emblema className="size-28" /></main>
   if (semConexao)
     return (
       <main className="grid min-h-svh place-content-center justify-items-center gap-3 px-6 text-center">
-        <Emblema claro className="size-24" />
-        <h1 className="text-[22px] font-semibold">Sem conexão com o Nidaris</h1>
+        <Emblema className="size-24" />
+        <h1 className="text-[1.375rem] font-semibold">Sem conexão com o Nidaris</h1>
         <p className="max-w-sm text-cinza">Você continua na sua conta. Confira a internet e tente de novo.</p>
         <button onClick={tentarDeNovo} className="botao botao-principal mt-2">Tentar de novo</button>
       </main>
     )
   // key: outra conta começa com o painel zerado
-  return user ? <Painel key={user.id} /> : <LoginScreen />
+  if (!user) return <LoginScreen />
+  return conferir ? <Entrada onContinuar={() => setConferir(false)} /> : <><Painel key={user.id} /><Confirmacao /></>
 }
 
 function Painel() {
@@ -69,7 +85,7 @@ function Painel() {
   const current = view.page
   // A página inicial tem a própria rota; as listas só são carregadas quando alguma tela precisa delas.
   const graficosNoInicio = !!user!.preferences?.inicio?.some(b => b.visible && (b.id === 'grafico' || b.id === 'situacao'))
-  const precisaDasListas = !!novo || janela === 'busca' || graficosNoInicio || imovel !== null || !['Início', 'Notas', 'Configurações'].includes(current)
+  const precisaDasListas = !!novo || janela === 'busca' || graficosNoInicio || imovel !== null || !['Início', 'Notas', 'Configurações', 'Minha conta'].includes(current)
   const { data, error } = useAppData(precisaDasListas, rev)
 
   const mudou = () => setRev(r => r + 1)
@@ -80,12 +96,13 @@ function Painel() {
     setJanela(null)
     window.scrollTo(0, 0)
   }
-  const sair = () => {
+  const sair = async () => {
+    if (!(await confirmar({ titulo: `Sair da conta de ${user!.name}?`, texto: `Para voltar, você vai precisar da senha de ${user!.email}.`, botao: 'Sair da conta', cancelar: 'Continuar aqui' }))) return
     history.replaceState(null, '', irPara(''))
     logout()
   }
   useEffect(() => {
-    history.replaceState(null, '', irPara(location.hash.slice(1))) // tira o ?modo=cadastro que vem da landing
+    history.replaceState(null, '', irPara(location.hash.slice(1))) // tira o ?entrar ou ?modo=cadastro que vem da landing
     const voltar = () => {
       setView(v => ({ page: paginaDoEndereco(), tick: v.tick + 1 }))
       setJanela(null)
@@ -111,28 +128,31 @@ function Painel() {
     </button>
   )
   const conta = (
-    <div className="flex items-center gap-1">
-      <button onClick={() => navigate('Configurações')} aria-current={current === 'Configurações' ? 'page' : undefined} className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left hover:bg-suave aria-[current]:bg-suave">
-        <span className="block truncate font-semibold">{user!.name}</span><span className="block text-[14px] text-cinza">Minha conta</span>
-      </button>
-      <button onClick={sair} className="icone" aria-label="Sair" title="Sair"><LogOut className="size-4.5" strokeWidth={1.9} /></button>
-    </div>
+    <>
+      {item('Configurações', Settings)}
+      <div className="mt-0.5 flex items-center gap-1">
+        <button onClick={() => navigate('Minha conta')} aria-current={current === 'Minha conta' ? 'page' : undefined} className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left hover:bg-suave aria-[current]:bg-suave">
+          <span className="block truncate font-semibold">{user!.name}</span><span className="block text-[.875rem] text-cinza">Minha conta</span>
+        </button>
+        <button onClick={sair} className="icone" aria-label="Sair" title="Sair"><LogOut className="size-4.5" strokeWidth={1.9} /></button>
+      </div>
+    </>
   )
   const aba = (label: string, Icon: LucideIcon, ativa: boolean, go: () => void) => (
-    <button onClick={go} aria-current={ativa ? 'page' : undefined} className="grid min-h-14 content-center justify-items-center gap-0.5 text-[13px] text-cinza aria-[current]:font-semibold aria-[current]:text-petroleo"><Icon className="size-5" strokeWidth={1.9} />{label}</button>
+    <button onClick={go} aria-current={ativa ? 'page' : undefined} className="grid min-h-14 content-center justify-items-center gap-0.5 text-[.8125rem] text-cinza aria-[current]:font-semibold aria-[current]:text-destaque"><Icon className="size-5" strokeWidth={1.9} />{label}</button>
   )
 
   return (
-    <div className="min-h-svh lg:pl-[220px]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col overflow-y-auto border-r border-linha p-3 lg:flex">
-        <button onClick={() => navigate('Início')} aria-label="Nidaris, ir para o início" className="mb-4 px-2 pt-2"><Logo /></button>
+    <div className="min-h-svh lg:pl-[13.75rem]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[13.75rem] flex-col overflow-y-auto border-r border-linha p-3 lg:flex">
+        <a href={SITE_URL} aria-label="Nidaris, voltar para o site" title="Voltar para o site" className="mb-4 self-start px-2 pt-2"><Logo /></a>
         <button onClick={() => setJanela('adicionar')} className="botao botao-linha mb-4"><Plus className="size-4.5" />Adicionar</button>
-        <button onClick={() => setJanela('busca')} className="mb-0.5 flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-cinza transition-colors hover:bg-suave"><Search className="size-4.5" strokeWidth={1.9} />Buscar<kbd className="ml-auto font-sans text-[13px]">Ctrl K</kbd></button>
+        <button onClick={() => setJanela('busca')} className="mb-0.5 flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-cinza transition-colors hover:bg-suave"><Search className="size-4.5" strokeWidth={1.9} />Buscar<kbd className="ml-auto font-sans text-[.8125rem]">Ctrl K</kbd></button>
         <nav aria-label="Navegação principal" className="mb-auto grid gap-0.5 pb-4">{NAV.map(n => item(n.label, n.icon))}</nav>
         {conta}
       </aside>
 
-      <main className="mx-auto max-w-[1240px] px-4 pb-32 pt-5 sm:px-8 lg:pb-16 lg:pt-7">
+      <main className="mx-auto max-w-[77.5rem] px-4 pb-32 pt-5 sm:px-8 lg:pb-16 lg:pt-7">
         {error && <Erro>{error}</Erro>}
         {current === 'Início' ? (
           <Inicio rev={rev} listas={data} onImovel={setImovel} onContrato={id => navigate('Contratos', id)} onServico={id => navigate('Serviços', id)} onNovo={() => setNovo('Imóveis')} onChanged={mudou} />
@@ -141,10 +161,10 @@ function Painel() {
         )}
       </main>
 
-      <nav aria-label="Menu" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-center border-t border-linha bg-white px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Menu" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-center border-t border-linha bg-cartao px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
         {aba('Início', CalendarCheck, current === 'Início', () => navigate('Início'))}
         {aba('Imóveis', Building2, current === 'Imóveis', () => navigate('Imóveis'))}
-        <button onClick={() => setJanela('adicionar')} aria-label="Adicionar" className="mx-auto grid size-12 place-items-center rounded-xl bg-barro text-tinta"><Plus className="size-6" /></button>
+        <button onClick={() => setJanela('adicionar')} aria-label="Adicionar" className="mx-auto grid size-12 place-items-center rounded-xl bg-barro text-[#0a2a33]"><Plus className="size-6" /></button>
         {aba('Contratos', FileText, current === 'Contratos', () => navigate('Contratos'))}
         {aba('Mais', Ellipsis, !['Início', 'Imóveis', 'Contratos'].includes(current), () => setJanela('mais'))}
       </nav>
@@ -154,7 +174,7 @@ function Painel() {
         <Modal title={janela === 'mais' ? 'Mais' : 'Adicionar'} onClose={() => setJanela(null)}>
           <div className="grid gap-0.5 px-3.5 pb-4">
             {janela === 'mais'
-              ? <><button onClick={() => setJanela('busca')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 text-left text-cinza hover:bg-suave"><Search className="size-4.5" strokeWidth={1.9} />Buscar</button>{NAV.filter(n => !['Início', 'Imóveis', 'Contratos'].includes(n.label)).map(n => item(n.label, n.icon))}<div className="mt-2 border-t border-linha pt-2">{conta}</div></>
+              ? <><button onClick={() => setJanela('busca')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 text-left text-cinza hover:bg-suave"><Search className="size-4.5" strokeWidth={1.9} />Buscar</button>{NAV.filter(n => !['Início', 'Imóveis', 'Contratos'].includes(n.label)).map(n => item(n.label, n.icon))}<div className="mt-2 border-t border-linha pt-2">{conta}<a href={SITE_URL} className="flex min-h-12 items-center px-2.5 text-cinza"><Logo /><span className="ml-auto text-[.875rem]">Voltar para o site</span></a></div></>
               : NOVOS.map(({ page, label, icon: Icon }) => <button key={page} onClick={() => { setJanela(null); setNovo(page) }} className="flex min-h-12 items-center gap-3 rounded-lg px-2.5 text-left hover:bg-suave"><Icon className="size-4.5 text-cinza" strokeWidth={1.9} />{label}</button>)}
           </div>
         </Modal>

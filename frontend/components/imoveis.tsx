@@ -113,7 +113,7 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
           <button onClick={() => ir(CONDOMINIOS)} className="botao botao-leve -ml-3 px-3 text-cinza"><ChevronLeft className="size-4.5" />Condomínios</button>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="break-words text-[20px] font-semibold tracking-[-0.01em]">{condominio.nome}</h2>
+              <h2 className="break-words text-[1.25rem] font-semibold tracking-[-0.01em]">{condominio.nome}</h2>
               <p className="text-cinza">{resumoDe(condominio.unidades)}, {brl(recebe(condominio))} de aluguel por mês</p>
             </div>
             <button onClick={() => novaUnidade(condominio)} className="botao botao-linha"><Plus className="size-4.5" />Adicionar unidade</button>
@@ -134,9 +134,9 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
               <li key={c.chave} className="linha relative grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 px-4 py-3.5 first:border-t-0 sm:px-5">
                 <button onClick={() => ir(CONDOMINIOS, c.chave)} className="min-w-0 text-left after:absolute after:inset-0">
                   <span className="block truncate font-semibold">{c.nome}</span>
-                  <span className="block truncate text-[14px] text-cinza">{resumoDe(c.unidades)}</span>
+                  <span className="block truncate text-[.875rem] text-cinza">{resumoDe(c.unidades)}</span>
                 </button>
-                <span className="text-right font-medium tabular-nums">{brl(recebe(c))}<span className="block text-[14px] font-normal text-cinza">por mês</span></span>
+                <span className="text-right font-medium tabular-nums">{brl(recebe(c))}<span className="block text-[.875rem] font-normal text-cinza">por mês</span></span>
                 <ChevronRight className="size-5 text-cinza" aria-hidden="true" />
               </li>
             ))}
@@ -150,14 +150,14 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
             <Fragment key={item.p.id}>
               {!condominio && (!categoria || categoria === CONDOMINIOS) && visiveis[i - 1]?.secao !== secao && (
                 <li className={`flex items-baseline justify-between gap-4 bg-papel px-4 py-2 sm:px-5 ${i ? 'border-t border-linha' : ''}`}>
-                  <h2 className="truncate text-[14px] font-semibold">{secao.nome}</h2>
-                  <span className="whitespace-nowrap text-[14px] tabular-nums text-cinza">{secao.resumo}</span>
+                  <h2 className="truncate text-[.875rem] font-semibold">{secao.nome}</h2>
+                  <span className="whitespace-nowrap text-[.875rem] tabular-nums text-cinza">{secao.resumo}</span>
                 </li>
               )}
               <li className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-4 py-3 first:border-t-0 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
                 <button onClick={() => onImovel(item.p.id)} className="min-w-0 text-left after:absolute after:inset-0">
                   <span className="flex min-w-0 items-center gap-2.5"><span className="truncate font-semibold">{item.titulo}</span><SeloPrioridade priority={item.p.priority} /></span>
-                  <span className="block truncate text-[14px] text-cinza md:hidden">{item.morador ?? labelOf(KIND, item.p.kind)}</span>
+                  <span className="block truncate text-[.875rem] text-cinza md:hidden">{item.morador ?? labelOf(KIND, item.p.kind)}</span>
                 </button>
                 <span className="truncate text-cinza max-md:hidden">{item.morador ?? labelOf(KIND, item.p.kind)}</span>
                 <span className="text-right font-medium tabular-nums">{item.valor !== undefined && brl(item.valor)}</span>
@@ -168,7 +168,7 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
         </ul>
       )}
 
-      <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
+      <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[.875rem] text-cinza">
         <Pager total={total} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
       </div>
       {formulario}

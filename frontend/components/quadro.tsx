@@ -5,6 +5,7 @@ import { closestCorners, DndContext, DragOverlay, type DragEndEvent, type DragOv
 import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarClock, Ellipsis, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { confirmar } from '@/components/confirmar'
 import { FALAS, useSensores } from '@/components/blocos'
 import { Erro, SeloPrioridade } from '@/components/marca'
 import { Modal } from '@/components/modal'
@@ -15,7 +16,7 @@ import { brl, fmtDay } from '@/lib/format'
 type Status = Service['status']
 const SIGNIFICADO: { value: Status; label: string; cor: string }[] = [
   { value: 'pending', label: 'A fazer', cor: 'bg-aviso' },
-  { value: 'in_progress', label: 'Em andamento', cor: 'bg-petroleo' },
+  { value: 'in_progress', label: 'Em andamento', cor: 'bg-destaque' },
   { value: 'completed', label: 'Terminado', cor: 'bg-certo' },
   { value: 'cancelled', label: 'Cancelado', cor: 'bg-cinza' },
 ]
@@ -38,19 +39,19 @@ function Cartao({ s, imovel, columns, onOpen, onMover, solto }: { s: Service; im
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onMouseDown={listeners?.onMouseDown as React.MouseEventHandler}
       onTouchStart={listeners?.onTouchStart as React.TouchEventHandler}
-      className={`group relative cursor-grab touch-manipulation select-none rounded-lg border border-linha bg-white p-3.5 pb-1.5 ${isDragging ? 'opacity-40' : ''} ${solto ? 'rotate-1 cursor-grabbing shadow-lg' : ''}`}
+      className={`group relative cursor-grab touch-manipulation select-none rounded-lg border border-linha bg-cartao p-3.5 pb-1.5 ${isDragging ? 'opacity-40' : ''} ${solto ? 'rotate-1 cursor-grabbing shadow-lg' : ''}`}
     >
       <SeloPrioridade priority={s.priority} />
       <button onClick={onOpen} className="block w-full break-words pr-5 text-left font-semibold leading-snug after:absolute after:inset-0 hover:underline hover:underline-offset-4">{s.name}</button>
       <button ref={setActivatorNodeRef} {...attributes} onKeyDown={listeners?.onKeyDown as React.KeyboardEventHandler} aria-label={`Mover ${s.name}`} className="absolute right-1.5 top-2.5 z-10 p-1 text-cinza opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><GripVertical className="size-4" /></button>
-      {imovel && <p className="mt-1 text-[14px] leading-snug text-cinza">{imovel}</p>}
+      {imovel && <p className="mt-1 text-[.875rem] leading-snug text-cinza">{imovel}</p>}
       {dias !== null && (
-        <p className={`mt-1.5 flex items-center gap-1.5 text-[14px] ${aberto && dias < 0 ? 'font-semibold text-telha' : aberto && dias <= 3 ? 'font-semibold text-aviso' : 'text-cinza'}`}>
+        <p className={`mt-1.5 flex items-center gap-1.5 text-[.875rem] ${aberto && dias < 0 ? 'font-semibold text-telha' : aberto && dias <= 3 ? 'font-semibold text-aviso' : 'text-cinza'}`}>
           <CalendarClock className="size-4" />{aberto && dias < 0 ? `Atrasado, era ${fmtDay(s.due_date!)}` : dias === 0 ? 'Prazo hoje' : `Prazo ${fmtDay(s.due_date!)}`}
         </p>
       )}
       <div className="relative z-10 mt-1.5 flex items-center justify-between gap-1">
-        <select value={s.column_id} onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onChange={e => onMover?.(Number(e.target.value))} aria-label={`Coluna de ${s.name}`} className="-ml-1 min-h-10 min-w-0 cursor-pointer rounded-md bg-transparent px-1 text-[14px] text-cinza hover:bg-tinta/10">
+        <select value={s.column_id} onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onChange={e => onMover?.(Number(e.target.value))} aria-label={`Coluna de ${s.name}`} className="-ml-1 min-h-10 min-w-0 cursor-pointer rounded-md bg-transparent px-1 text-[.875rem] text-cinza hover:bg-tinta/10">
           {columns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {s.value > 0 && <span className="font-medium tabular-nums">{brl(s.value)}</span>}
@@ -86,9 +87,9 @@ function NovoCartao({ coluna, onCriar }: { coluna: Column; onCriar: (nome: strin
 function Coluna({ coluna, total, ids, escondidos, children, onEditar, onMais, onCriar }: { coluna: Column; total: number; ids: number[]; escondidos: number; children: React.ReactNode; onEditar: () => void; onMais: () => void; onCriar: (nome: string) => Promise<void> }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: idColuna(coluna.id), data: { coluna: coluna.id } })
   return (
-    <section ref={setNodeRef} aria-label={coluna.name} style={{ transform: CSS.Translate.toString(transform), transition }} className={`flex max-h-[calc(100svh-13rem)] w-[82vw] max-w-[320px] shrink-0 snap-center flex-col rounded-xl bg-suave/70 p-2.5 sm:w-[290px] ${isDragging ? 'z-10 opacity-60' : ''}`}>
+    <section ref={setNodeRef} aria-label={coluna.name} style={{ transform: CSS.Translate.toString(transform), transition }} className={`flex max-h-[calc(100svh-13rem)] w-[82vw] max-w-[20rem] shrink-0 snap-center flex-col rounded-xl bg-suave/70 p-2.5 sm:w-[18.125rem] ${isDragging ? 'z-10 opacity-60' : ''}`}>
       <header className="flex items-center gap-1 pb-1.5">
-        <h2 className="min-w-0 flex-1 text-[14px] font-semibold">
+        <h2 className="min-w-0 flex-1 text-[.875rem] font-semibold">
           <button ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Mover coluna ${coluna.name}`} className="flex min-h-10 w-full cursor-grab touch-manipulation items-center gap-2 px-1.5 text-left active:cursor-grabbing">
             <i className={`size-2 shrink-0 rounded-full ${SIGNIFICADO.find(s => s.value === coluna.status)!.cor}`} /><span className="truncate">{coluna.name}</span><span className="font-normal tabular-nums text-cinza">{total}</span>
           </button>
@@ -125,15 +126,15 @@ function EditarColuna({ coluna, onClose, onChanged }: { coluna: Column | null; o
   return (
     <Modal title={coluna ? 'Editar coluna' : 'Nova coluna'} onClose={onClose}>
       <form onSubmit={salvar} className="grid gap-4 px-6 pb-6 pt-2">
-        <label className="grid gap-1.5 text-[14px] font-semibold">Nome<input required maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder="Aguardando orçamento" className="campo font-normal" /></label>
-        <label className="grid gap-1.5 text-[14px] font-semibold">
+        <label className="grid gap-1.5 text-[.875rem] font-semibold">Nome<input required maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder="Aguardando orçamento" className="campo font-normal" /></label>
+        <label className="grid gap-1.5 text-[.875rem] font-semibold">
           O que está nesta coluna conta como
           <select value={status} onChange={e => setStatus(e.target.value as Status)} className="campo font-normal">{SIGNIFICADO.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
           <span className="font-normal text-cinza">Serve para os avisos do Início e para os relatórios.</span>
         </label>
         {error && <Erro>{error}</Erro>}
         <div className="flex flex-wrap items-center gap-2">
-          {coluna && <button type="button" onClick={() => window.confirm(`Excluir a coluna "${coluna.name}"? Os cartões dela vão para outra coluna.`) && executar(() => api(`/board/columns/${coluna.id}`, { method: 'DELETE' }))} className="botao botao-leve -ml-3 text-telha"><Trash2 className="size-4.5" />Excluir</button>}
+          {coluna && <button type="button" onClick={async () => { if (await confirmar({ titulo: `Excluir a coluna "${coluna.name}"?`, texto: 'Os cartões dela vão para outra coluna.', botao: 'Excluir coluna', perigo: true })) await executar(() => api(`/board/columns/${coluna.id}`, { method: 'DELETE' })) }} className="botao botao-leve -ml-3 text-telha"><Trash2 className="size-4.5" />Excluir</button>}
           {coluna && <button type="button" onClick={() => executar(() => api(`/board/columns/${coluna.id}/sort`, { method: 'POST' }))} className="botao botao-leve">Ordenar por prioridade</button>}
           <button className="botao botao-principal ml-auto">Salvar</button>
         </div>
@@ -231,7 +232,7 @@ export function Quadro({ data, filtrando, onOpen, onChanged }: { data: AppData; 
               )
             })}
           </SortableContext>
-          <button onClick={() => setEditando({ coluna: null })} className="botao botao-leve w-[200px] shrink-0 justify-start border border-dashed border-borda"><Plus className="size-4.5" />Nova coluna</button>
+          <button onClick={() => setEditando({ coluna: null })} className="botao botao-leve w-[12.5rem] shrink-0 justify-start border border-dashed border-borda"><Plus className="size-4.5" />Nova coluna</button>
         </div>
         <DragOverlay>{pego && <ul><Cartao s={pego} imovel={imovelDe(pego)} columns={columns} solto /></ul>}</DragOverlay>
       </DndContext>

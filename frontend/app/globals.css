@@ -3,7 +3,8 @@
 @font-face { font-family: 'DM Sans'; src: url(/fonts/dm-sans.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: 'Instrument Serif'; src: url(/fonts/instrument-serif.woff2) format('woff2'); font-display: swap; }
 
-/* As cores da marca são as da landing. No painel, o fundo é neutro e a cor só marca ação ou situação. */
+/* As cores da marca são as da landing. No painel, o fundo é neutro e a cor só marca ação ou situação.
+   Os valores abaixo são o modo claro; o escuro e as opções de aparência trocam as mesmas variáveis logo depois. */
 @theme {
   --color-petroleo: #0c4350;
   --color-barro: #ff6b3d;
@@ -14,6 +15,16 @@
   --color-telha: #b93f22;
   --color-tinta: #0a2a33;
   --color-azul: #127084;
+  --color-perigo: #b93f22;
+  --color-cartao: #ffffff;
+  --color-sutil: #fbfaf7;
+  --color-campo: #8d9290;
+  --color-destaque: #0c4350;
+  --color-destaque-forte: #09343f;
+  --color-sobre-destaque: #ffffff;
+  --color-serie-1: #007a99;
+  --color-serie-2: #b93f22;
+  --color-serie-3: #a3aba9;
   --color-papel: #f7f5f0;
   --color-suave: #ece9e1;
   --color-linha: #e3e0d8;
@@ -27,42 +38,81 @@
 }
 
 @layer base {
-  :root { color-scheme: light; accent-color: var(--color-petroleo); }
-  html { -webkit-text-size-adjust: 100%; scrollbar-color: #bdb9ae transparent; }
-  body { min-width: 320px; background: var(--color-papel); color: var(--color-tinta); font: 400 15px/1.45 var(--font-sans); }
+  :root { color-scheme: light; accent-color: var(--color-destaque); --traco: #0c4350; --fundo: #fbf1de; }
+
+  /* Cores de destaque: a mesma escolha tem um tom para cada modo. */
+  [data-cor='verde'] { --color-destaque: #1c6156; --color-destaque-forte: #144a42; }
+  [data-cor='barro'] { --color-destaque: #a3371d; --color-destaque-forte: #842a14; }
+  [data-cor='azul'] { --color-destaque: #33508a; --color-destaque-forte: #263e6e; }
+  [data-cor='ameixa'] { --color-destaque: #713b62; --color-destaque-forte: #592c4d; }
+  [data-cor='grafite'] { --color-destaque: #2f383b; --color-destaque-forte: #1d2426; }
+  .amostra[data-cor='petroleo'] { --color-destaque: #0c4350; }
+
+  [data-fundo='neutro'] { --color-papel: #f5f6f7; --color-suave: #e8eaec; --color-linha: #dfe2e5; --color-borda: #c1c6ca; --color-sutil: #fafbfb; }
+
+  [data-modo='escuro'] {
+    color-scheme: dark; --traco: #fbf1de; --fundo: #1a2325;
+    --color-papel: #111819; --color-cartao: #1a2325; --color-sutil: #1f292b; --color-suave: #283437; --color-linha: #2d393c; --color-borda: #4a585b; --color-campo: #748386;
+    --color-tinta: #e9eeed; --color-cinza: #a6b3b5; --color-certo: #72c9b8; --color-aviso: #e5b75c; --color-telha: #ff9a7f;
+    --color-destaque: #80c6d4; --color-destaque-forte: #a0d7e2; --color-sobre-destaque: #0c1b1f;
+    --color-serie-1: #2f9dbb; --color-serie-2: #d9603f; --color-serie-3: #66757a;
+  }
+  [data-modo='escuro'][data-fundo='neutro'] { --fundo: #1e2022; --color-papel: #141517; --color-cartao: #1e2022; --color-sutil: #232528; --color-suave: #2d3033; --color-linha: #313438; --color-borda: #50555a; }
+  [data-modo='escuro'] .amostra[data-cor='petroleo'] { --color-destaque: #80c6d4; }
+  [data-modo='escuro'][data-cor='verde'], [data-modo='escuro'] .amostra[data-cor='verde'] { --color-destaque: #7dceb9; --color-destaque-forte: #9fdfce; }
+  [data-modo='escuro'][data-cor='barro'], [data-modo='escuro'] .amostra[data-cor='barro'] { --color-destaque: #ff9c78; --color-destaque-forte: #ffb79c; }
+  [data-modo='escuro'][data-cor='azul'], [data-modo='escuro'] .amostra[data-cor='azul'] { --color-destaque: #a6bdf0; --color-destaque-forte: #c1d1f6; }
+  [data-modo='escuro'][data-cor='ameixa'], [data-modo='escuro'] .amostra[data-cor='ameixa'] { --color-destaque: #dfabd0; --color-destaque-forte: #ecc6e1; }
+  [data-modo='escuro'][data-cor='grafite'], [data-modo='escuro'] .amostra[data-cor='grafite'] { --color-destaque: #d3dadb; --color-destaque-forte: #eef2f2; }
+
+  /* Tela de entrada e recibo têm sempre as cores da marca e do papel. */
+  .cores-fixas {
+    color-scheme: light; color: var(--color-tinta); --traco: #fbf1de; --fundo: #0c4350;
+    --color-papel: #f7f5f0; --color-cartao: #ffffff; --color-suave: #ece9e1; --color-linha: #e3e0d8; --color-borda: #c9c5ba; --color-campo: #8d9290;
+    --color-tinta: #0a2a33; --color-cinza: #55656a; --color-certo: #1f6f63; --color-aviso: #8a5a00; --color-telha: #b93f22;
+    --color-destaque: #0c4350; --color-destaque-forte: #09343f; --color-sobre-destaque: #ffffff;
+  }
+
+  /* Os tamanhos do painel são em rem: aumentar a letra da página aumenta tudo junto. */
+  [data-letra='grande'] { font-size: 112.5%; }
+  @media (min-width: 1024px) { [data-espaco='compacto'] main { --spacing: 0.2rem; } }
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--color-borda) transparent; }
+  body { min-width: 320px; background: var(--color-papel); color: var(--color-tinta); font: 400 .9375rem/1.45 var(--font-sans); }
   button, select, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   h1, h2, h3 { text-wrap: balance; }
-  :focus-visible { outline: 2px solid var(--color-petroleo); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--color-destaque); outline-offset: 2px; border-radius: 6px; }
   .escuro :focus-visible { outline-color: var(--color-pessego); }
-  ::selection { background: var(--color-petroleo); color: var(--color-cal); }
-  ::placeholder { color: #6b6a5c; opacity: 1; }
+  ::selection { background: var(--color-destaque); color: var(--color-sobre-destaque); }
+  ::placeholder { color: var(--color-cinza); opacity: 1; }
 }
 
 @layer components {
   .serifa { font-family: var(--font-serifa); font-weight: 400; letter-spacing: -0.02em; line-height: 1.05; }
-  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; transition: background .2s, transform .2s; }
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: 0 .875rem; border-radius: 8px; font-size: .9375rem; font-weight: 600; white-space: nowrap; transition: background .2s, transform .2s; }
   .botao:active { transform: translateY(1px); }
   .botao:disabled { opacity: .55; }
-  .botao-barro { background: var(--color-barro); color: var(--color-tinta); }
+  .botao-barro { background: var(--color-barro); color: #0a2a33; }
   .botao-barro:hover:not(:disabled) { background: #ff8259; }
-  .botao-principal { background: var(--color-petroleo); color: #fff; }
-  .botao-principal:hover:not(:disabled) { background: #09343f; }
-  .botao-linha { border: 1px solid var(--color-borda); background: #fff; }
+  .botao-principal { background: var(--color-destaque); color: var(--color-sobre-destaque); }
+  .botao-principal:hover:not(:disabled) { background: var(--color-destaque-forte); }
+  .botao-perigo { background: var(--color-perigo); color: #fff; }
+  .botao-perigo:hover:not(:disabled) { background: #9c3219; }
+  .botao-linha { border: 1px solid var(--color-borda); background: var(--color-cartao); }
   .botao-linha:hover:not(:disabled) { border-color: var(--color-tinta); }
-  .botao-leve:hover:not(:disabled) { background: #0a2a3314; }
-  .campo { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid #8d9290; border-radius: 8px; background: #fff; color: var(--color-tinta); font-size: 16px; transition: border-color .2s; }
+  .botao-leve:hover:not(:disabled) { background: color-mix(in srgb, var(--color-tinta) 8%, transparent); }
+  .campo { width: 100%; min-height: 2.625rem; padding: 0 .75rem; border: 1px solid var(--color-campo); border-radius: 8px; background: var(--color-cartao); color: var(--color-tinta); font-size: 1rem; transition: border-color .2s; }
   .campo:hover { border-color: var(--color-cinza); }
-  .campo:focus { outline: 3px solid #0c435040; outline-offset: 0; border-color: var(--color-petroleo); }
-  .painel { border: 1px solid var(--color-linha); border-radius: 12px; background: #fff; }
-  .aba { min-height: 36px; padding: 0 11px; border-radius: 7px; color: var(--color-cinza); font-size: 14px; white-space: nowrap; }
+  .campo:focus { outline: 3px solid color-mix(in srgb, var(--color-destaque) 25%, transparent); outline-offset: 0; border-color: var(--color-destaque); }
+  .painel { border: 1px solid var(--color-linha); border-radius: 12px; background: var(--color-cartao); }
+  .aba { min-height: 2.25rem; padding: 0 .6875rem; border-radius: 7px; color: var(--color-cinza); font-size: .875rem; white-space: nowrap; }
   .aba:hover { color: var(--color-tinta); }
   .aba[aria-pressed='true'] { background: var(--color-suave); color: var(--color-tinta); font-weight: 600; }
   .linha { border-top: 1px solid var(--color-linha); transition: background .15s; }
-  .linha:hover { background: #fbfaf7; }
-  @media (max-width: 767px) { .botao, .aba { min-height: 44px; } }
-  .icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: var(--color-cinza); transition: background .2s, color .2s; }
-  .icone:hover { background: #0a2a3314; color: var(--color-tinta); }
+  .linha:hover { background: var(--color-sutil); }
+  @media (max-width: 767px) { .botao, .aba { min-height: 2.75rem; } }
+  .icone { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 8px; color: var(--color-cinza); transition: background .2s, color .2s; }
+  .icone:hover { background: color-mix(in srgb, var(--color-tinta) 8%, transparent); color: var(--color-tinta); }
   .icone:disabled { opacity: .35; }
   .escuro .icone { color: var(--color-cal); }
   .escuro .icone:hover { background: #fbf1de1f; color: var(--color-cal); }
@@ -77,13 +127,16 @@
 
 dialog { margin: auto; padding: 0; border: 0; color: inherit; }
 dialog::backdrop { background: #0a2a33b3; }
+[data-modo='escuro'] dialog::backdrop { background: #000000a6; }
 dialog[open] { animation: abre .2s var(--ease-sai); }
 @keyframes abre { from { opacity: 0; transform: translateY(8px); } }
 
 /* Imprimir um recibo mostra só o papel. */
 @media print {
   body:has(.recibo) :not(:has(.recibo), .recibo, .recibo *) { display: none; }
-  dialog:has(.recibo) { position: absolute; inset: 0 0 auto; margin: 0; max-width: none; max-height: none; width: 100%; }
+  body { background: #fff; }
+  dialog::backdrop { background: none !important; }
+  dialog:has(.recibo) { background: #fff; position: absolute; inset: 0 0 auto; margin: 0; max-width: none; max-height: none; width: 100%; }
   .recibo { border: 0; }
 }
 

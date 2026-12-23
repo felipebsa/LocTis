@@ -301,7 +301,7 @@ Copy `.env.example` to `.env` and `backend/.env.example` to `backend/.env`, fill
 docker compose up --build -d
 ```
 
-The API container applies pending migrations when it starts. The dashboard opens at `http://localhost:3000`.
+The API container applies pending migrations when it starts. The dashboard opens at `http://localhost:3000` and the landing page at `http://localhost:3001`.
 
 To fill a demo account with sample properties, contracts and rents (never in production):
 
@@ -332,6 +332,8 @@ http://localhost:3000
 ```
 
 ### Landing Page
+
+Docker already runs the landing page. To change it with live reload, stop that container (`docker compose stop landing`) and run:
 
 ```bash
 cd landing
@@ -370,6 +372,7 @@ The API, the dashboard and the landing page are deployed as three separate servi
 | API       | `CLIENT_IP_HEADER`    | Only outside Railway: header in which the hosting proxy writes the visitor's address, such as `x-real-ip`. The proxy must discard the value sent by the visitor |
 | API       | `ENVIRONMENT`         | Only outside Railway: `production`, which turns off `/docs`                 |
 | Dashboard | `NEXT_PUBLIC_API_URL` | API address                                                                 |
+| Dashboard | `NEXT_PUBLIC_SITE_URL` | Landing page address, opened by the logo                                    |
 | Dashboard | `NEXT_PUBLIC_COOKIE_DOMAIN` | Domain shared with the landing page, such as `example.com`, so that it can greet who is signed in |
 | Landing   | `NEXT_PUBLIC_APP_URL` | Dashboard address                                                           |
 | Landing   | `NEXT_PUBLIC_SITE_URL` | Landing page address                                                       |

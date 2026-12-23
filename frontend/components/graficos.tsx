@@ -6,8 +6,8 @@ import { semAcento } from '@/components/resources'
 import { baixarCsv } from '@/lib/csv'
 import { brl, brlCompact } from '@/lib/format'
 
-// As duas cores de série passam na conferência de contraste e daltonismo; o cinza é só para comparação.
-export const COR = { principal: '#007a99', gasto: '#b93f22', comparacao: '#a3aba9' }
+// As duas cores de série passam na conferência de contraste e daltonismo nos dois modos; o cinza é só para comparação.
+export const COR = { principal: 'var(--color-serie-1)', gasto: 'var(--color-serie-2)', comparacao: 'var(--color-serie-3)' }
 export type Serie = { nome: string; cor: string }
 export type Ponto = { chave: string; label: string; valores: number[]; id?: number }
 type Formato = 'dinheiro' | 'numero' | 'porcento'
@@ -50,8 +50,8 @@ export function Grafico({ titulo, sub, pontos, series, formato = 'dinheiro', tem
     <section className="painel min-w-0 p-5">
       <div className={`flex items-start justify-between gap-x-4 gap-y-2 ${acao ? 'flex-wrap' : ''}`}>
         <div className="min-w-0">
-          <h2 className="text-[16px] font-semibold">{titulo}</h2>
-          {sub && <p className="text-[14px] text-cinza">{sub}</p>}
+          <h2 className="text-[1rem] font-semibold">{titulo}</h2>
+          {sub && <p className="text-[.875rem] text-cinza">{sub}</p>}
         </div>
         <div className="-mr-2 -mt-1.5 flex shrink-0 items-center">
           {acao}
@@ -90,7 +90,7 @@ function NoTempo({ pontos, series, formato, linhas }: { pontos: Ponto[]; series:
         {series.map((s, i) => <div key={s.nome} className="flex items-center gap-2"><i className={linhas ? 'h-0.5 w-4' : 'size-3 rounded-[3px]'} style={{ background: s.cor }} /><dt className="text-cinza">{s.nome}</dt><dd className="font-semibold tabular-nums">{formatar(ponto.valores[i], formato)}</dd></div>)}
       </dl>
       <div className="mt-4 flex gap-2.5">
-        <div className="relative h-44 w-14 shrink-0 text-right text-[13px] tabular-nums text-cinza">{eixos.map(v => <span key={v} className="absolute right-0 translate-y-1/2" style={{ bottom: `${y(v)}%` }}>{curto(v, formato)}</span>)}</div>
+        <div className="relative h-44 w-14 shrink-0 text-right text-[.8125rem] tabular-nums text-cinza">{eixos.map(v => <span key={v} className="absolute right-0 translate-y-1/2" style={{ bottom: `${y(v)}%` }}>{curto(v, formato)}</span>)}</div>
         <div className="min-w-0 flex-1" onPointerLeave={() => setAtivo(null)}>
           <div className="relative flex h-44">
             {eixos.map(v => <i key={v} className={`absolute inset-x-0 h-px ${v === 0 ? 'bg-borda' : 'bg-linha'}`} style={{ bottom: `${y(v)}%` }} />)}
@@ -112,11 +112,11 @@ function NoTempo({ pontos, series, formato, linhas }: { pontos: Ponto[]; series:
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
                   {series.map((s, i) => <polyline key={s.nome} fill="none" stroke={s.cor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" points={pontos.map((p, k) => `${x(k)},${100 - y(p.valores[i])}`).join(' ')} />)}
                 </svg>
-                {series.map((s, i) => <i key={s.nome} className="pointer-events-none absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-white" style={{ background: s.cor, left: `${x(pontos.indexOf(ponto))}%`, bottom: `${y(ponto.valores[i])}%` }} />)}
+                {series.map((s, i) => <i key={s.nome} className="pointer-events-none absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-cartao" style={{ background: s.cor, left: `${x(pontos.indexOf(ponto))}%`, bottom: `${y(ponto.valores[i])}%` }} />)}
               </>
             )}
           </div>
-          <div className="mt-1.5 flex text-[13px] capitalize text-cinza" aria-hidden="true">
+          <div className="mt-1.5 flex text-[.8125rem] capitalize text-cinza" aria-hidden="true">
             {pontos.map((p, i) => <span key={p.chave} className="min-w-0 flex-1 whitespace-nowrap text-center"><span className={(pontos.length - 1 - i) % pulo ? 'invisible' : ''}>{p.label.slice(0, 3)}</span></span>)}
           </div>
         </div>
@@ -141,7 +141,7 @@ function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series:
               {p.valores.map((v, i) => (
                 <span key={i} className="mt-1 flex items-center gap-2.5">
                   <i className="h-2.5 rounded-r" style={{ background: v < 0 ? COR.gasto : series[i].cor, width: v === 0 ? 0 : `max(3px, calc((100% - 6.5rem) * ${Math.abs(v) / max}))` }} />
-                  <span className="whitespace-nowrap text-[14px] font-medium tabular-nums">{formatar(v, formato)}</span>
+                  <span className="whitespace-nowrap text-[.875rem] font-medium tabular-nums">{formatar(v, formato)}</span>
                 </span>
               ))}
             </>
@@ -149,7 +149,7 @@ function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series:
           return <li key={p.chave}>{onAbrir && p.id !== undefined ? <button onClick={() => onAbrir(p.id!)} className="block w-full rounded-lg px-2 py-2 text-left hover:bg-papel">{conteudo}</button> : <div className="px-2 py-2">{conteudo}</div>}</li>
         })}
       </ul>
-      {pontos.length > NO_INICIO && <button onClick={() => setTodos(!todos)} className="botao botao-leve -ml-3 text-petroleo">{todos ? 'Mostrar menos' : `Ver todos (${pontos.length})`}</button>}
+      {pontos.length > NO_INICIO && <button onClick={() => setTodos(!todos)} className="botao botao-leve -ml-3 text-destaque">{todos ? 'Mostrar menos' : `Ver todos (${pontos.length})`}</button>}
     </div>
   )
 }
@@ -158,7 +158,7 @@ function Tabela({ pontos, series, formato, tempo, onAbrir }: { pontos: Ponto[]; 
   return (
     <div className="mt-3 max-h-80 overflow-auto">
       <table className="w-full text-left">
-        <thead className="sticky top-0 bg-white text-[14px] text-cinza"><tr><th className="py-2 pr-4 font-normal">{tempo ? 'Mês' : 'Nome'}</th>{series.map(s => <th key={s.nome} className="py-2 pl-4 text-right font-normal">{s.nome}</th>)}</tr></thead>
+        <thead className="sticky top-0 bg-cartao text-[.875rem] text-cinza"><tr><th className="py-2 pr-4 font-normal">{tempo ? 'Mês' : 'Nome'}</th>{series.map(s => <th key={s.nome} className="py-2 pl-4 text-right font-normal">{s.nome}</th>)}</tr></thead>
         <tbody>
           {pontos.map(p => (
             <tr key={p.chave} className="border-t border-linha">
@@ -177,10 +177,10 @@ export function Numeros({ itens }: { itens: { label: string; valor: string; sub?
   return (
     <dl className="painel grid grid-cols-2 gap-px overflow-hidden bg-linha @3xl:grid-cols-4">
       {itens.map(i => (
-        <div key={i.label} className="min-w-0 bg-white px-5 py-4">
-          <dt className="text-[14px] text-cinza">{i.label}</dt>
-          <dd className={`break-words text-[20px] font-semibold tracking-[-0.02em] @3xl:text-[24px] ${i.alerta ? 'text-telha' : ''}`}>{i.valor}</dd>
-          {i.sub && <dd className="text-[14px] text-cinza">{i.sub}</dd>}
+        <div key={i.label} className="min-w-0 bg-cartao px-5 py-4">
+          <dt className="text-[.875rem] text-cinza">{i.label}</dt>
+          <dd className={`break-words text-[1.25rem] font-semibold tracking-[-0.02em] @3xl:text-[1.5rem] ${i.alerta ? 'text-telha' : ''}`}>{i.valor}</dd>
+          {i.sub && <dd className="text-[.875rem] text-cinza">{i.sub}</dd>}
         </div>
       ))}
     </dl>

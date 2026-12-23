@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { MessageCircle, Plus, Trash2 } from 'lucide-react'
+import { confirmar } from '@/components/confirmar'
 import { Cobranca, desfazer, nomeDoMes, receber, Recibo, SeloAluguel } from '@/components/alugueis'
 import { Carregando, Erro, Selo, SeloPrioridade } from '@/components/marca'
 import { Modal } from '@/components/modal'
@@ -21,8 +22,8 @@ function Receber({ r, onSalvar, onCancelar }: { r: Rent; onSalvar: (extra: { amo
   }
   return (
     <form onSubmit={enviar} className="col-span-full grid grid-cols-2 gap-3 pt-2 sm:grid-cols-[1fr_1fr_auto]">
-      <label className="grid gap-1 text-[14px] font-semibold">Valor recebido<input autoFocus required inputMode="numeric" value={valor} onChange={e => setValor(maskMoney(e.target.value))} className="campo font-normal" /></label>
-      <label className="grid gap-1 text-[14px] font-semibold">Data<input required type="date" max={hoje()} value={data} onChange={e => setData(e.target.value)} className="campo font-normal" /></label>
+      <label className="grid gap-1 text-[.875rem] font-semibold">Valor recebido<input autoFocus required inputMode="numeric" value={valor} onChange={e => setValor(maskMoney(e.target.value))} className="campo font-normal" /></label>
+      <label className="grid gap-1 text-[.875rem] font-semibold">Data<input required type="date" max={hoje()} value={data} onChange={e => setData(e.target.value)} className="campo font-normal" /></label>
       <span className="flex items-end justify-end gap-2 max-sm:col-span-2"><button type="button" onClick={onCancelar} className="botao botao-leve">Cancelar</button><button className="botao botao-principal">Salvar</button></span>
     </form>
   )
@@ -112,10 +113,10 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
             const chave = `${r.contract_id}-${r.month}`
             return (
               <li key={chave} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-linha py-2.5 not-first:border-t">
-                <span className="min-w-0"><span className="block">{nomeDoMes(r.month)} <span className="tabular-nums text-cinza">{brl(r.value)}</span></span>{r.charges > 0 && <span className="block text-[14px] text-cinza">Inclui {brl(r.charges)} de {r.charges_label ?? 'IPTU e condomínio'}</span>}<SeloAluguel r={r} /></span>
+                <span className="min-w-0"><span className="block">{nomeDoMes(r.month)} <span className="tabular-nums text-cinza">{brl(r.value)}</span></span>{r.charges > 0 && <span className="block text-[.875rem] text-cinza">Inclui {brl(r.charges)} de {r.charges_label ?? 'IPTU e condomínio'}</span>}<SeloAluguel r={r} /></span>
                 {recebendo === chave ? null : r.status === 'paid' ? (
                   <span className="flex">
-                    <button disabled={ocupado} onClick={() => window.confirm('Desfazer este recebimento?') && executar(() => desfazer(r.payment_id!))} className="botao botao-leve px-2.5 text-cinza">Desfazer</button>
+                    <button disabled={ocupado} onClick={async () => { if (await confirmar({ titulo: 'Desfazer este recebimento?', texto: `O aluguel de ${nomeDoMes(r.month)} volta a ficar em aberto.`, botao: 'Desfazer' })) await executar(() => desfazer(r.payment_id!)) }} className="botao botao-leve px-2.5 text-cinza">Desfazer</button>
                     <button onClick={() => setRecibo(r)} className="botao botao-leve px-2.5">Recibo</button>
                   </span>
                 ) : (
@@ -147,7 +148,7 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
       </section>
 
       <RecordNotes type="property" id={id} />
-      <div className="sticky bottom-0 flex gap-2 border-t border-linha bg-white px-6 py-3">
+      <div className="sticky bottom-0 flex gap-2 border-t border-linha bg-cartao px-6 py-3">
         <button disabled={ocupado} onClick={() => executar(async () => { if (await excluirRegistro('property', id)) onClose() })} className="botao botao-leve -ml-3 mr-auto text-telha"><Trash2 className="size-4.5" />Excluir</button>
         <button onClick={() => setForm({ page: 'Imóveis', row: imovel })} className="botao botao-principal">Editar imóvel</button>
       </div>

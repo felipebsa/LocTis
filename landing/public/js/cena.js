@@ -1,10 +1,6 @@
 // Landing do Nidaris: a rolagem conta a história da rua, das telas do sistema e do ninho.
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const casa = i => $('#moldes').children[i].outerHTML, sel = ([c, t]) => `<span class="sel ${c}">${t}</span>`, R = v => 'R$ ' + v.toLocaleString('pt-BR');
-// Dados de exemplo das telas. fachada é o índice do molde da casa.
-const IMOVEIS = [
-  { nome: 'Rua das Acácias, 12', fachada: 0, est: ['ok', 'Alugado'] }, { nome: 'Apartamento Horizonte', fachada: 1, est: ['vence', 'Vence em 12 dias'] },
-  { nome: 'Sala Centro', fachada: 2, est: ['vence', 'Vence em 18 dias'] }, { nome: 'Casa da Vila', fachada: 3, est: ['vago', 'Vago'] }, { nome: 'Rua do Sol, 48', fachada: 4, est: ['ok', 'Alugado'] }];
+const R = v => 'R$ ' + v.toLocaleString('pt-BR');
 // ===== A página contada pela rolagem =====
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, liso = t => t * t * (3 - 2 * t), trecho = (v, a, b) => lim((v - a) / (b - a));
 // Rolagem por cenas só em aparelhos de toque; com mouse ou trackpad a página rola livre.
@@ -17,11 +13,11 @@ document.addEventListener('click', ev => {
 });
 // A rua: x é a posição da casa no desenho, topo é onde o passarinho pousa, fins são os meses em que cada contrato acaba.
 const RUA = [
-  { nome: 'Casa Jatobá', x: 0, l: 150, topo: -164, v: 2400, c: [[0, 9], [9, 21]] }, { nome: 'Kitnet Azul', x: 157, l: 118, topo: -158, v: 950, c: [[0, 7], [7, 19]] },
-  { nome: 'Casarão', x: 282, l: 136, topo: -186, v: 3200, c: [[0, 3], [3, 15]] }, { nome: 'Sala 4', x: 425, l: 112, topo: -134, v: 1500, c: [[0, 11], [11, 23]] },
-  { nome: 'Casa da Vila', x: 544, l: 158, topo: -170, v: 1900, c: [[0, 5], [9, 21]] }, { nome: 'Apto Horizonte', x: 709, l: 120, topo: -172, v: 1850, c: [[0, 8], [8, 20]] },
-  { nome: 'Loja da Esquina', x: 836, l: 146, topo: -160, v: 3600, c: [[0, 12], [12, 24]] }, { nome: 'Casa do Sol', x: 989, l: 114, topo: -175, v: 1600, c: [[0, 10], [10, 22]] },
-  { nome: 'Ateliê', x: 1110, l: 140, topo: -138, v: 2100, c: [[0, 6], [6, 18]] }];
+  { nome: 'Casa Jatobá', x: 0, l: 150, topo: -164, v: 2400, c: [[0, 9], [9, 21]] }, { nome: 'Kitnet Azul', x: 157, l: 118, topo: -190, v: 950, c: [[0, 7], [7, 19]] },
+  { nome: 'Casarão', x: 282, l: 136, topo: -186, v: 3200, c: [[0, 3], [3, 15]] }, { nome: 'Sala 4', x: 425, l: 112, topo: -140, v: 1500, c: [[0, 11], [11, 23]] },
+  { nome: 'Casa da Vila', x: 544, l: 158, topo: -170, v: 1900, c: [[0, 5], [9, 21]] }, { nome: 'Apto Horizonte', x: 709, l: 120, topo: -213, v: 1850, c: [[0, 8], [8, 20]] },
+  { nome: 'Loja da Esquina', x: 836, l: 146, topo: -161, v: 3600, c: [[0, 12], [12, 24]] }, { nome: 'Casa do Sol', x: 989, l: 114, topo: -176, v: 1600, c: [[0, 10], [10, 22]] },
+  { nome: 'Ateliê', x: 1110, l: 140, topo: -150, v: 2100, c: [[0, 6], [6, 18]] }];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const NS = 'http://www.w3.org/2000/svg', cria = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
 const mundo = $('#mundo'), chao = $('#chao'), abre = $('#abre'), luz = $('#luz'), mesT = $('#mes'), folhaE = $('#folhaE'), folhaD = $('#folhaD');
@@ -77,18 +73,22 @@ function cena(p) {
   luz.style.opacity = calmo ? +(p > T.porta + .3) : trecho(p, T.fim - .2, T.fim);
 }
 // ----- por dentro: cada recurso mostra a sua tela
+const ponto = ([tom, t]) => `<em class="${tom}">${t}</em>`, numeros = l => `<div class="kp">${l.map(([t, v, c]) => `<span>${t}<strong class="${c || ''}">${v}</strong></span>`).join('')}</div>`;
+const lista = l => `<ul class="tb">${l.map((x, i) => x.length === 1 ? `<li class="gr sb" style="--i:${i}">${x[0]}</li>` : `<li class="sb" style="--i:${i}"><span>${x[0]}<small>${x[1]}</small></span><b>${x[2]}</b>${ponto(x[3])}</li>`).join('')}</ul>`;
+const MESES6 = [['Jul', 17200, 1200], ['Ago', 17200, 480], ['Set', 17200, 2350], ['Out', 19100, 900], ['Nov', 19100, 650], ['Dez', 14550, 1850]];
+// As telas seguem as do painel e usam os mesmos imóveis da rua.
 const TELAS = [
-  ['Imóveis', () => `<ul class="casas">${[...IMOVEIS.slice(0, 5), { nome: 'Loja da Esquina', fachada: 0, est: ['ok', 'Alugado'] }].map((x, i) => `<li class="sb" style="--i:${i}">${casa(x.fachada)}<div><strong>${x.nome}</strong>${sel(x.est)}</div></li>`).join('')}</ul>`],
-  ['Clientes', () => `<ul class="ln">${[['Marina Duarte', 'Rua das Acácias, 12', 'barro'], ['Caio Ferraz', 'Apartamento Horizonte', 'verdete'], ['Ótica Lume', 'Sala Centro', 'pessego'], ['Lívia Prado', 'Rua do Sol, 48', 'verdete'], ['Padaria do Largo', 'Loja da Esquina', 'barro']].map((x, i) => `<li class="sb" style="--i:${i}"><span class="av2" style="--k:var(--${x[2]})">${x[0][0]}</span><span class="q"><b>${x[0]}</b><small>${x[1]}</small></span>${sel(['ok', 'Ativo'])}</li>`).join('')}</ul>`],
-  ['Contratos', () => `<div class="gt"><div class="ms"><span></span><span class="mm"><span>jun</span><span>set</span><span>dez</span><span>mar</span></span></div>${[['Horizonte', 0, 26, 'R$ 1.850', 'v'], ['Sala Centro', 0, 33, 'R$ 3.200', 'v'], ['Acácias, 12', 0, 88, 'R$ 2.400', ''], ['Casa da Vila', 44, 56, 'a começar', 'n'], ['Rua do Sol, 48', 0, 62, 'R$ 1.600', ''], ['Loja da Esquina', 0, 100, 'R$ 3.600', '']].map((x, i) => `<div><b>${x[0]}<small>${x[3]}</small></b><span class="fx"><i class="${x[4]}" style="--i:${i};--a:${x[1]}%;--l:${x[2]}%"></i></span></div>`).join('')}<span class="hj"></span></div>`],
-  ['Serviços', () => `<div class="kn">${[['Pendente', 'barro', [['Troca de fechadura', 'Rua das Acácias, 12'], ['Pintura da fachada', 'Casa da Vila']]], ['Em andamento', 'pessego', [['Vazamento na cozinha', 'Rua do Sol, 48']]], ['Concluído', 'verdete', [['Revisão elétrica', 'Sala Centro'], ['Limpeza da calha', 'Loja da Esquina']]]].map((c, k) => `<div><h4>${c[0]}</h4>${c[2].map((x, i) => `<p class="sb" style="--i:${k * 2 + i};--k:var(--${c[1]})">${x[0]}<small>${x[1]}</small></p>`).join('')}</div>`).join('')}</div>`],
-  ['Notas', () => `<div class="nt">${[['Combinar a vistoria antes da renovação', 'Apartamento Horizonte', 'pessego'], ['Cópia da chave do portão com a vizinha do 14', 'Rua das Acácias, 12', 'verdete'], ['Prefere contato depois das 18h', 'Lívia Prado', 'areia'], ['Pediu orçamento de toldo para a entrada', 'Loja da Esquina', 'pessego']].map((x, i) => `<p class="sb" style="--i:${i};--k:var(--${x[2]})">${x[0]}<small>${x[1]}</small></p>`).join('')}</div>`],
-  ['Relatórios', () => { const h = [48, 52, 50, 61, 66, 64, 72, 70, 78, 84, 88, 100]; return `<div class="rl"><div>Aluguéis em contrato<span class="serifa">R$ 24.680</span></div><div class="co">${h.map((v, i) => `<i style="--i:${i};--h:${v}%"></i>`).join('')}</div><div>${'jul ago set out nov dez jan fev mar abr mai jun'.split(' ').map(x => `<span>${x}</span>`).join('')}</div></div>`; }]];
-const NOMES = $$('.nomes li'), ICO = $$('#janela aside i'); let telaAtual = -1;
+  ['Dezembro de 2026', () => numeros([['Recebido', 'R$ 14.550'], ['Atrasado', 'R$ 1.500', 'al'], ['A vencer', 'R$ 3.050']]) + lista([['Casa Jatobá', 'Marina Duarte', 'R$ 2.400', ['ok', 'Recebido em 05/12']], ['Sala 4', 'Ótica Lume', 'R$ 1.500', ['al', '3 dias de atraso']], ['Kitnet Azul', 'Caio Ferraz', 'R$ 950', ['', 'Vence dia 28']], ['Ateliê', 'Bruno Sales', 'R$ 2.100', ['', 'Vence dia 30']], ['Casarão', 'Lívia Prado', 'R$ 3.200', ['ok', 'Recebido em 08/12']], ['Casa do Sol', 'Nair Lopes', 'R$ 1.600', ['ok', 'Recebido em 10/12']]])],
+  ['Imóveis', () => lista([['Casas'], ['Casa Jatobá', 'Marina Duarte', 'R$ 2.400', ['ok', 'Alugado']], ['Casa da Vila', 'Rui Campos', 'R$ 1.900', ['ok', 'Alugado']], ['Edifício Horizonte'], ['Apto 31, bloco A', 'Júlia Reis', 'R$ 1.850', ['ok', 'Alugado']], ['Apto 42, bloco A', 'Sem inquilino', '', ['av', 'Disponível']], ['Comerciais e galpões'], ['Loja da Esquina', 'Padaria do Largo', 'R$ 3.600', ['ok', 'Alugado']], ['Ateliê', 'Bruno Sales', 'R$ 2.100', ['ok', 'Alugado']]])],
+  ['Contratos', () => lista([['Loja da Esquina', '01/01/2026 a 01/01/2027', 'R$ 3.600', ['av', 'Vence em 9 dias']], ['Sala 4', '01/12/2025 a 30/11/2027', 'R$ 1.500', ['ok', 'Ativo']], ['Casarão', '01/04/2026 a 31/03/2027', 'R$ 3.200', ['ok', 'Ativo']], ['Casa da Vila', '01/10/2026 a 30/09/2027', 'R$ 1.900', ['ok', 'Ativo']], ['Casa do Sol', '01/11/2026 a 31/10/2027', 'R$ 1.600', ['ok', 'Ativo']], ['Ateliê', '01/07/2026 a 30/06/2027', 'R$ 2.100', ['ok', 'Ativo']], ['Casa Jatobá', '01/10/2026 a 30/09/2027', 'R$ 2.400', ['ok', 'Ativo']]])],
+  ['Serviços e tarefas', () => `<div class="qd">${[['Pendente', 'av', [['Vazamento na cozinha', 'Casa do Sol', 'Urgente'], ['Pintar a fachada', 'Casa da Vila'], ['Trocar a fechadura', 'Kitnet Azul']]], ['Aguardando orçamento', 'av', [['Toldo novo', 'Loja da Esquina', 'Alta'], ['Portão do galpão', 'Ateliê']]], ['Concluído', 'ok', [['Revisão elétrica', 'Sala 4'], ['Limpar a calha', 'Casarão'], ['Dedetização', 'Edifício Horizonte']]]].map((c, k) => `<div><h4 class="${c[1]}">${c[0]}</h4>${c[2].map((x, i) => `<p class="sb" style="--i:${k * 2 + i}">${x[2] ? ponto([x[2] === 'Urgente' ? 'al' : 'av', x[2]]) : ''}${x[0]}<small>${x[1]}</small></p>`).join('')}</div>`).join('')}</div>`],
+  ['Impostos', () => `<div class="im sb" style="--i:0"><h4>Imposto de renda do mês</h4><small>Sobre o aluguel que pessoas pagam a você.</small><strong>R$ 1.935,54</strong>${ponto(['av', 'Pagar até 29/01/2027'])}<dl><div><dt>Aluguéis recebidos de pessoas</dt><dd>R$ 10.950,00</dd></div><div><dt>Desconto simplificado</dt><dd>− R$ 607,20</dd></div><div><dt>Base do imposto</dt><dd>R$ 10.342,80</dd></div></dl></div><div class="im sb" style="--i:3"><h4>Pago por empresa: R$ 3.600,00</h4><small>Fica fora da conta: quando há imposto, a empresa desconta e paga por você.</small></div>`],
+  ['Relatórios', () => `${numeros([['Recebido', 'R$ 104.350'], ['Gastos', 'R$ 7.430'], ['Resultado', 'R$ 96.920']])}<div class="gf"><h4>Recebido e gastos por mês</h4><div class="lg"><span><i style="background:var(--g1)"></i>Recebido</span><span><i style="background:var(--g2)"></i>Gastos</span></div><div class="ar"><div class="ex"><span>R$ 20 mil</span><span>R$ 10 mil</span><span>R$ 0</span></div><div class="co">${MESES6.map(([m, a, b], i) => `<div style="--i:${i}"><i style="--h:${a / 200}%;background:var(--g1)"></i><i style="--h:${b / 200}%;background:var(--g2)"></i><span>${m}</span></div>`).join('')}</div></div></div>`]];
+const NOMES = $$('.nomes li'), ICO = $$('#janela aside i:not(.fim)'); let telaAtual = -1;
 function porDentro(p) {
   const n = lim(Math.floor(trecho(p, .25, 4.5) * 6), 0, 5), e = calmo ? 1 : liso(trecho(p, -.95, -.05));
   $('#janela').style.transform = e < 1 ? `translateY(${(1 - e) * 10}vh) rotateX(${(1 - e) * 34}deg) scale(${mix(.8, 1, e)})` : '';
-  if (n !== telaAtual && !(saltando() && telaAtual >= 0)) { telaAtual = n; NOMES.forEach((x, i) => { x.classList.toggle('on', i === n); }); ICO.forEach((x, i) => x.classList.toggle('on', i === n)); $('#tela').innerHTML = `<h3>${TELAS[n][0]}</h3><div>${TELAS[n][1]()}</div>`; }
+  if (n !== telaAtual && !(saltando() && telaAtual >= 0)) { telaAtual = n; NOMES.forEach((x, i) => { x.classList.toggle('on', i === n); }); ICO.forEach((x, i) => x.classList.toggle('on', i === n)); $('#tela').innerHTML = `<h3>${TELAS[n][0]}</h3>${TELAS[n][1]()}`; }
 }
 NOMES.forEach((x, i) => x.firstElementChild.addEventListener('click', () => { if (porCena) return ir(6 + i); const y = toque ? paradas[6 + i].y : $('#recursos').offsetTop + (.25 + 4.25 * (i + .4) / 6) * vh; rolagem ? rolagem.scrollTo(y) : scrollTo(0, y); }));
 // ----- azulejo: a parede se fecha em diagonal e vira o fundo do fim
@@ -121,7 +121,8 @@ function pouso(pc, pr, pa, pn) {
   if (pc < T.porta + .12) { const i = POUSO[lim(capAtual, 0, 4)], r = RUA[i]; return ['casa' + i, () => ({ ...naTela(r.x + r.l / 2, r.topo), s: Math.max(1.05, vw / cam.w) * 1.15 })]; }
   if (pr < -.3) return ['porta', () => ({ ...naTela(623, -14), s: .5 * Math.min(2, vw / cam.w), some: 1 })];
   if (pr < 4.75) return ['janela', () => { const b = $('#janela').getBoundingClientRect(); return { x: b.left + b.width * (movel ? .84 : .86), y: b.top, s: movel ? 1.35 : 1.9, lado: 1 }; }];
-  if (pa < -.35) { const i = lim(QM.findLastIndex(q => q.getBoundingClientRect().top < vh * .62), 0, 2); return ['quem' + i, () => { const b = QM[i].querySelectorAll('.r svg')[[1, 3, 1][i]].getBoundingClientRect(), t = QM[i].querySelector('.r').getBoundingClientRect(); return { x: b.left + b.width / 2, y: t.bottom - b.height * [.905, .905, .925][i] + (i === 0 ? 0 : 0), s: 1.5 }; }]; }
+  if (pa < -.35 && QM[0].getBoundingClientRect().top > vh * .62) return ['jeito', () => { const b = $('#mini').getBoundingClientRect(); return { x: b.left + b.width * .86, y: b.top, s: movel ? 1.35 : 1.9, lado: 1 }; }];
+  if (pa < -.35) { const i = lim(QM.findLastIndex(q => q.getBoundingClientRect().top < vh * .62), 0, 2); return ['quem' + i, () => { const b = QM[i].querySelectorAll('.r svg')[[1, 2, 1][i]].getBoundingClientRect(), t = QM[i].querySelector('.r').getBoundingClientRect(); return { x: b.left + b.width / 2, y: t.bottom - b.height * [.965, .888, .99][i], s: 1.5 }; }]; }
   if (pn < .6) return ['longe', () => ({ x: vw * 1.12, y: vh * .2, s: 2, some: 1 })];
   return ['ninho', () => { const b = nin.getBoundingClientRect(), k = b.width / 400; return { x: b.left + 198.500 * k, y: b.top + 122 * k, s: 2.66 * k, lado: 1 }; }];
 }
@@ -164,10 +165,10 @@ function noMapa(m, s) {
 const GATILHO = .18, RAPIDO = .35; // parte do caminho que dispara a cena; velocidade de um toque rápido, em px/ms
 const macio = t => mix(liso(t), 1 - (1 - t) ** 3, .5);
 let paradas = [], livreDe = 0, livreAte = 0, viagem = null, dedo = null, parada = 0, sentido = 0, ultY = scrollY, mexeuEm = 0;
-// Cada parada guarda a duração da chegada até ela. O trecho "para quem" é texto comum e rola livre.
+// Cada parada guarda a duração da chegada até ela. Os trechos "do seu jeito" e "para quem" são texto comum e rolam livres.
 function medeParadas() {
   const p = (y, d = .9, curva = macio) => ({ y: Math.round(y), d, curva }), t = topos, fim = document.documentElement.scrollHeight - innerHeight;
-  livreDe = Math.round($('#quem').offsetTop); livreAte = Math.max(livreDe, Math.round(t.azul - vh));
+  livreDe = Math.round($('#jeito').offsetTop); livreAte = Math.max(livreDe, Math.round(t.azul - vh));
   // Entrar pela porta: primeiro o zoom, depois a página sobe com a tela já clara.
   const porta = u => u < .6 ? .38 * liso(u / .6) : .38 + .62 * macio((u - .6) / .4);
   paradas = [p(0), p(t.cena + .5 * vh, 1.3), ...[1, 1.5, 2, 2.5].map(s => p(t.cena + s * vh)), p(t.recursos + .3 * vh, 2.2, porta), ...[1, 2, 3, 4, 5].map(i => p(t.recursos + (.3 + i * .35) * vh, .7)), p(livreDe, 1)];
@@ -209,7 +210,7 @@ function avanca(s) { // um gesto, uma cena; o sentido contrário interrompe na h
 if (porCena) {
   const naPagina = () => ativa, op = { passive: false, capture: true };
   addEventListener('touchstart', ev => {
-    if (!naPagina()) return; const t = ev.touches[0];
+    if (!naPagina() || ev.target.closest?.('.alca')) return; const t = ev.touches[0];
     if (ev.touches.length > 1) { if (dedo) dedo.modo = 'nativo'; return; }
     dedo = { x: t.clientX, y: t.clientY, base: scrollY, modo: '', feito: false, pts: [[ev.timeStamp, t.clientY]] };
   }, { passive: true, capture: true });

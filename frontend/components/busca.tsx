@@ -41,7 +41,7 @@ export function Busca({ data, onClose, onImovel, onCliente, onServico }: { data:
         {!data ? <Carregando /> : termo && achados.length === 0 ? <p className="px-2.5 py-6 text-center text-cinza">Nada encontrado.</p> : achados.map(a => (
           <button key={a.key} onClick={() => abrir(a)} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left hover:bg-suave">
             <a.icon className="size-4.5 shrink-0 text-cinza" strokeWidth={1.9} />
-            <span className="min-w-0"><span className="block truncate font-semibold">{a.titulo}</span><span className="block truncate text-[14px] text-cinza">{a.sub}</span></span>
+            <span className="min-w-0"><span className="block truncate font-semibold">{a.titulo}</span><span className="block truncate text-[.875rem] text-cinza">{a.sub}</span></span>
           </button>
         ))}
       </div>

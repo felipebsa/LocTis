@@ -10,6 +10,8 @@ Crie `frontend/.env.local` com o endereço da API:
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
+O logo abre a landing em `http://localhost:3001`. Para outro endereço, defina `NEXT_PUBLIC_SITE_URL`.
+
 Com a API no ar, rode:
 
 ```bash
@@ -27,6 +29,7 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 | `lib/api.ts` | único ponto que chama a API: token, mensagens de erro em português e tipos |
 | `lib/auth.tsx` | login, cadastro, saída e usuário atual |
 | `lib/dashboard.ts` | carrega as listas e calcula prazos |
+| `lib/aparencia.ts` | modo claro e escuro, cor, tamanho da letra e espaço, guardados no aparelho |
 | `lib/csv.ts` | baixa os números de um gráfico em planilha |
 | `lib/format.ts` | máscaras (CPF, CEP, telefone, R$) e datas |
 | `components/marca.tsx` | emblema, fachadas das casas e avisos |
@@ -38,6 +41,9 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 | `components/ficha-imovel.tsx` | tudo de um imóvel: contrato, aluguéis, serviços e notas |
 | `components/alugueis.tsx` | situação do aluguel, recebimento, mensagem de cobrança e recibo |
 | `components/modal.tsx` | janela usada em todo o painel |
+| `components/confirmar.tsx` | pergunta antes de sair, excluir ou descartar |
+| `components/entrada.tsx` | confere a conta de quem chega da landing já conectado |
+| `components/aparencia.tsx` | página Configurações: as opções de aparência |
 | `components/quadro.tsx` | serviços e tarefas em colunas que a pessoa cria e ordena |
 | `components/resources.tsx` | imóveis, clientes, contratos, serviços e notas, a partir de uma configuração por recurso |
 | `components/management-pages.tsx` | escolhe a página do menu; Minha conta |
@@ -45,6 +51,8 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 | `public/desenhos.svg` | desenhos usados nas páginas |
 
 Para adicionar um campo, crie a migração, o model e o schema no backend. Depois inclua o campo em `fields`, `toForm` e `toPayload` do recurso em `resources.tsx`.
+
+As cores ficam em variáveis no `app/globals.css`. Use sempre os nomes (`bg-cartao`, `text-cinza`, `text-destaque`), nunca um valor fixo, para a tela funcionar no claro e no escuro.
 
 ## De onde saem os números
 

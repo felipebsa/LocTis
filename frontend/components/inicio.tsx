@@ -82,8 +82,8 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
   if (data && data.counts.properties === 0)
     return (
       <div className="painel grid justify-items-center gap-3 px-6 py-14 text-center">
-        <Emblema claro className="size-28" />
-        <h1 className="text-[22px] font-semibold">Comece pelo primeiro imóvel</h1>
+        <Emblema className="size-28" />
+        <h1 className="text-[1.375rem] font-semibold">Comece pelo primeiro imóvel</h1>
         <p className="max-w-md text-cinza">Depois cadastre o cliente e o contrato. Os aluguéis de cada mês aparecem aqui sozinhos.</p>
         <button onClick={onNovo} className="botao botao-principal mt-2">Cadastrar imóvel</button>
       </div>
@@ -114,26 +114,26 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
     { id: 'resumo', titulo: 'Resumo do mês', size: 3, conteudo: (
       <dl className="painel grid grid-cols-2 @2xl:grid-cols-[1.4fr_1fr_1fr]">
         <div className="px-5 py-4 @max-2xl:col-span-2 @max-2xl:border-b @max-2xl:border-linha">
-          <dt className="text-[14px] text-cinza">Recebido</dt>
-          <dd className="text-[30px] font-semibold leading-tight tracking-[-0.02em] tabular-nums">{brl(soma(pagos))} <span className="text-[15px] font-normal tracking-normal text-cinza">de {brl(soma(rents))}</span></dd>
+          <dt className="text-[.875rem] text-cinza">Recebido</dt>
+          <dd className="text-[1.875rem] font-semibold leading-tight tracking-[-0.02em] tabular-nums">{brl(soma(pagos))} <span className="text-[.9375rem] font-normal tracking-normal text-cinza">de {brl(soma(rents))}</span></dd>
           <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-suave" aria-hidden="true"><i className="block h-full bg-certo transition-[width] duration-200" style={{ width: `${rents.length ? (soma(pagos) / soma(rents)) * 100 : 0}%` }} /></div>
         </div>
         <div className="px-5 py-4 @2xl:border-l @2xl:border-linha">
-          <dt className="text-[14px] text-cinza">Atrasado</dt>
-          <dd className={`text-[22px] font-semibold tracking-[-0.02em] tabular-nums @2xl:text-[26px] ${atrasados.length ? 'text-telha' : ''}`}>{brl(soma(atrasados))}</dd>
-          <dd className="text-[14px] text-cinza">{quantos(atrasados.length)}</dd>
+          <dt className="text-[.875rem] text-cinza">Atrasado</dt>
+          <dd className={`text-[1.375rem] font-semibold tracking-[-0.02em] tabular-nums @2xl:text-[1.625rem] ${atrasados.length ? 'text-telha' : ''}`}>{brl(soma(atrasados))}</dd>
+          <dd className="text-[.875rem] text-cinza">{quantos(atrasados.length)}</dd>
         </div>
         <div className="border-l border-linha px-5 py-4">
-          <dt className="text-[14px] text-cinza">A vencer</dt>
-          <dd className="text-[22px] font-semibold tracking-[-0.02em] tabular-nums @2xl:text-[26px]">{brl(soma(abertos))}</dd>
-          <dd className="text-[14px] text-cinza">{quantos(abertos.length)}</dd>
+          <dt className="text-[.875rem] text-cinza">A vencer</dt>
+          <dd className="text-[1.375rem] font-semibold tracking-[-0.02em] tabular-nums @2xl:text-[1.625rem]">{brl(soma(abertos))}</dd>
+          <dd className="text-[.875rem] text-cinza">{quantos(abertos.length)}</dd>
         </div>
       </dl>
     ) },
     { id: 'alugueis', titulo: 'Aluguéis do mês', size: 2, conteudo: (
       <section className="painel overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 sm:px-5">
-          <h2 className="text-[16px] font-semibold">Aluguéis do mês</h2>
+          <h2 className="text-[1rem] font-semibold">Aluguéis do mês</h2>
           <div className="-mx-2 flex max-w-[calc(100%+1rem)] overflow-x-auto" role="group" aria-label="Filtrar aluguéis">
             {FILTROS.map(f => <button key={f.value} onClick={() => { setFiltro(f.value); setPagina(1) }} aria-pressed={filtro === f.value} className="aba">{f.label}</button>)}
           </div>
@@ -144,7 +144,7 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
             <li key={chave(r)} className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5 @2xl:grid-cols-[minmax(0,1fr)_96px_152px_158px]">
               <button onClick={() => onImovel(r.property_id)} className="min-w-0 text-left after:absolute after:inset-0">
                 <span className="flex min-w-0 items-center gap-2.5"><span className="truncate font-semibold">{r.property_name}</span><SeloPrioridade priority={r.priority} /></span>
-                <span className="block truncate text-[14px] text-cinza">{r.month !== month && <b className="font-semibold">{nomeDoMes(r.month, false)}: </b>}{r.client_name}</span>
+                <span className="block truncate text-[.875rem] text-cinza">{r.month !== month && <b className="font-semibold">{nomeDoMes(r.month, false)}: </b>}{r.client_name}</span>
               </button>
               <span className="text-right font-medium tabular-nums">{brl(r.value)}</span>
               {r.status === 'paid' ? (
@@ -169,15 +169,15 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
     ) },
     { id: 'resolver', titulo: 'Para resolver', size: 1, conteudo: (
       <section className="painel overflow-hidden">
-        <h2 className="px-5 py-4 text-[16px] font-semibold">Para resolver</h2>
+        <h2 className="px-5 py-4 text-[1rem] font-semibold">Para resolver</h2>
         {pendencias.length === 0 && <p className="border-t border-linha px-5 py-6 text-cinza">Tudo em dia.</p>}
         {pendencias.slice(0, todas ? undefined : PENDENCIAS_VISIVEIS).map(({ key, icon: Icon, titulo, sub, priority, go }) => (
           <button key={key} onClick={go} className="linha flex w-full gap-3 px-5 py-3 text-left">
             <Icon className="mt-0.5 size-4.5 shrink-0 text-cinza" strokeWidth={1.9} />
-            <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2.5"><span className="truncate font-semibold">{titulo}</span><SeloPrioridade priority={priority ?? 1} /></span><span className="block truncate text-[14px] text-cinza">{sub}</span></span>
+            <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2.5"><span className="truncate font-semibold">{titulo}</span><SeloPrioridade priority={priority ?? 1} /></span><span className="block truncate text-[.875rem] text-cinza">{sub}</span></span>
           </button>
         ))}
-        {pendencias.length > PENDENCIAS_VISIVEIS && <button onClick={() => setTodas(!todas)} className="linha w-full px-5 py-3 text-left text-[14px] font-semibold text-petroleo">{todas ? 'Mostrar menos' : `Ver mais ${pendencias.length - PENDENCIAS_VISIVEIS}`}</button>}
+        {pendencias.length > PENDENCIAS_VISIVEIS && <button onClick={() => setTodas(!todas)} className="linha w-full px-5 py-3 text-left text-[.875rem] font-semibold text-destaque">{todas ? 'Mostrar menos' : `Ver mais ${pendencias.length - PENDENCIAS_VISIVEIS}`}</button>}
       </section>
     ) },
     { id: 'grafico', titulo: 'Recebido e gastos', size: 2, escondido: true, conteudo: listas ? <BlocoRecebidoEGastos data={listas} /> : <Carregando /> },
@@ -187,7 +187,7 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-1 max-sm:gap-0">
-        <h1 className="mr-1 text-[24px] max-sm:text-[21px] font-semibold tracking-[-0.02em]">{nomeDoMes(month)}</h1>
+        <h1 className="mr-1 text-[1.5rem] max-sm:text-[1.3125rem] font-semibold tracking-[-0.02em]">{nomeDoMes(month)}</h1>
         <button onClick={() => mudarMes(moverMes(month, -1))} className="icone" aria-label="Mês anterior"><ChevronLeft className="size-5" /></button>
         <button onClick={() => mudarMes(moverMes(month, 1))} className="icone" aria-label="Próximo mês"><ChevronRight className="size-5" /></button>
         {!atual && <button onClick={() => mudarMes(mesAtual())} className="aba">Hoje</button>}
@@ -205,7 +205,7 @@ export function Inicio({ rev, listas, onImovel, onContrato, onServico, onNovo, o
       {cobrar && <Cobranca r={cobrar} onClose={() => setCobrar(null)} />}
       <div role="status" className="fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-6">
         {aviso && (
-          <p className="flex items-center gap-4 rounded-lg bg-tinta py-1 pl-4 pr-1 text-white">
+          <p className="flex items-center gap-4 rounded-lg bg-tinta py-1 pl-4 pr-1 text-papel">
             {aviso.texto}
             <button onClick={() => executar('desfazer', async () => { await desfazer(aviso.payment); setAviso(null) })} className="min-h-10 rounded-md px-3 font-semibold underline underline-offset-4">Desfazer</button>
           </p>

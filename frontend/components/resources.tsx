@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, FilePenLine, FileSpreadsheet, Loader2, MessageCircle, Plus, Search, Trash2 } from 'lucide-react'
+import { confirmar } from '@/components/confirmar'
 import { Carregando, Emblema, Erro, PRIORIDADES, Selo, Titulo, type Tom } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { Quadro } from '@/components/quadro'
@@ -470,7 +471,7 @@ export function ExcelBar({ onImported }: { onImported: () => void }) {
       </div>
       {error && <div className="mt-3"><Erro>{error}</Erro></div>}
       {result && (
-        <div className="painel mt-3 px-4 py-3 text-[15px]">
+        <div className="painel mt-3 px-4 py-3 text-[.9375rem]">
           <p>Importação concluída: {result.clientes_criados} cliente(s) e {result.imoveis_criados} imóvel(is) criados{result.ignorados ? `, ${result.ignorados} já existiam` : ''}{result.erros.length ? `, ${result.erros.length} linha(s) com erro:` : '.'}</p>
           {result.erros.length > 0 && (
             <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-telha">
@@ -486,8 +487,8 @@ export function ExcelBar({ onImported }: { onImported: () => void }) {
 export function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <div className="painel grid min-h-64 place-content-center justify-items-center gap-4 px-6 text-center">
-      <Emblema claro className="size-24" />
-      <p className="text-[18px] font-semibold">{title}</p>
+      <Emblema className="size-24" />
+      <p className="text-[1.125rem] font-semibold">{title}</p>
       {action}
     </div>
   )
@@ -495,7 +496,7 @@ export function EmptyState({ title, action }: { title: string; action?: React.Re
 
 export function Pager({ total, pagina, paginas, onPage }: { total: number; pagina: number; paginas: number; onPage: (n: number) => void }) {
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-cinza">
+    <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 text-[.875rem] text-cinza">
       <span>{total} {total === 1 ? 'registro' : 'registros'}</span>
       {paginas > 1 && (
         <nav aria-label="Páginas" className="flex items-center gap-1">
@@ -528,7 +529,7 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
   }
 
   async function remove() {
-    if (!window.confirm('Excluir esta nota?')) return
+    if (!(await confirmar({ titulo: 'Excluir esta nota?', texto: 'Não dá para desfazer.', botao: 'Excluir', perigo: true }))) return
     try {
       await api(`/note/delete/${note.id}`, { method: 'DELETE' })
       onChanged()
@@ -538,7 +539,7 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
   }
 
   return (
-    <article className={`flex flex-col justify-between rounded-lg p-4 ${showEntity ? 'border border-linha bg-white' : 'bg-papel'}`}>
+    <article className={`flex flex-col justify-between rounded-lg p-4 ${showEntity ? 'border border-linha bg-cartao' : 'bg-papel'}`}>
       <div>
         {editing ? (
           <textarea value={draft} onChange={e => setDraft(e.target.value)} className="campo min-h-24 py-2.5" aria-label="Texto da nota" />
@@ -548,7 +549,7 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
         {error && <div className="mt-2"><Erro>{error}</Erro></div>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="text-[14px]">{showEntity && `${ENTITY_LABEL[note.entity_type]} #${note.entity_id}, `}{fmtDateTime(note.created_at)}</span>
+        <span className="text-[.875rem]">{showEntity && `${ENTITY_LABEL[note.entity_type]} #${note.entity_id}, `}{fmtDateTime(note.created_at)}</span>
         <div className="-mr-2 flex">
           {editing ? (
             <>
@@ -659,7 +660,7 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
   const isSelect = f.type === 'select' || f.type === 'relation'
   const inputMode = f.type === 'money' || f.type === 'int' || f.mask === 'cpf' || f.mask === 'cep' ? 'numeric' : f.type === 'decimal' ? 'decimal' : f.mask === 'phone' ? 'tel' : undefined
   return (
-    <label className={`flex flex-col gap-1.5 text-[14px] ${f.wide ? 'sm:col-span-2' : ''}`}>
+    <label className={`flex flex-col gap-1.5 text-[.875rem] ${f.wide ? 'sm:col-span-2' : ''}`}>
       <span className="font-semibold">{f.label}{!f.required && !f.hint && <span className="font-normal text-cinza"> (opcional)</span>}</span>
       {isSelect ? (
         <select required={f.required} value={value} onChange={e => set(name, e.target.value)} className="campo">
@@ -682,9 +683,9 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
           className="campo"
         />
       )}
-      {f.hint && <span className="text-[14px] text-cinza">{f.hint}</span>}
+      {f.hint && <span className="text-[.875rem] text-cinza">{f.hint}</span>}
       {f.type === 'relation' && f.required && options.length === 0 && (
-        <span className="text-[14px] font-semibold text-telha">Cadastre {f.relation === 'property' ? 'um imóvel' : 'um cliente'} primeiro.</span>
+        <span className="text-[.875rem] font-semibold text-telha">Cadastre {f.relation === 'property' ? 'um imóvel' : 'um cliente'} primeiro.</span>
       )}
     </label>
   )
@@ -771,7 +772,7 @@ export function FormModal({ page, row, preset, detalhes = false, lookups, onClos
         )}
 
         {error && <div className="px-6"><Erro>{error}</Erro></div>}
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-white px-6 py-3">
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-cartao px-6 py-3">
           <button type="button" onClick={onClose} className="botao botao-leve">Cancelar</button>
           <button type="submit" disabled={saving} className="botao botao-principal">
             {saving && <Loader2 className="size-3.5 animate-spin" />}
@@ -819,7 +820,7 @@ export const linkWhatsApp = (phone: string, texto?: string) => `https://wa.me/55
 
 export async function excluirRegistro(path: NoteEntityType, id: number) {
   const pagos = path === 'contract' ? ' Os aluguéis recebidos deste contrato também serão apagados.' : ''
-  if (!window.confirm(`Excluir este registro? As notas ligadas a ele também serão removidas.${pagos}`)) return false
+  if (!(await confirmar({ titulo: 'Excluir este registro?', texto: `As notas ligadas a ele também serão apagadas.${pagos} Não dá para desfazer.`, botao: 'Excluir', perigo: true }))) return false
   await api(`/${path}/delete/${id}`, { method: 'DELETE' })
   return true
 }
@@ -889,7 +890,7 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
                 <li key={l.row.id} className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-4 py-3 first:border-t-0 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
                   <button onClick={() => setAberto(l.row.id)} className="min-w-0 text-left after:absolute after:inset-0">
                     <span className="block truncate font-semibold">{l.titulo}</span>
-                    <span className="block truncate text-[14px] text-cinza">{l.sub}</span>
+                    <span className="block truncate text-[.875rem] text-cinza">{l.sub}</span>
                   </button>
                   <span className="truncate text-cinza max-md:hidden">{l.meio}</span>
                   {page === 'Clientes' ? (
@@ -907,7 +908,7 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
             </ul>
           )}
           {page !== 'Serviços' && (
-            <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
+            <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[.875rem] text-cinza">
               <Pager total={linhas.length} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
             </div>
           )}
@@ -921,13 +922,13 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
           <dl className="grid gap-x-6 px-6 pb-3 sm:grid-cols-2">
             {[...def.details(detail, data), ...describeExtras(detail.extra_data, def.extras, def.toForm(detail))].map(([label, value]) => (
               <div key={label} className="border-t border-linha py-3">
-                <dt className="text-[14px] text-cinza">{label}</dt>
+                <dt className="text-[.875rem] text-cinza">{label}</dt>
                 <dd className="break-words font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
           <RecordNotes type={def.path} id={detail.id} />
-          <div className="sticky bottom-0 flex gap-2 border-t border-linha bg-white px-6 py-3">
+          <div className="sticky bottom-0 flex gap-2 border-t border-linha bg-cartao px-6 py-3">
             <button onClick={() => remove(detail)} className="botao botao-leve -ml-3 mr-auto text-telha"><Trash2 className="size-4.5" />Excluir</button>
             <button onClick={() => setForm({ row: detail })} className="botao botao-principal">Editar</button>
           </div>
