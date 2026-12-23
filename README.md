@@ -1,10 +1,10 @@
 <p align="center">
 
-  <img src=".github/assets/banner-logo.png" width="100%">
+  <img src=".github/assets/banner-nidaris.png" alt="Nidaris: a casa dos seus aluguéis" width="100%">
 
 </p>
 
-**Status:** full stack working — backend (API, authentication, multi-tenancy, migrations, tests, Docker), web dashboard and landing page.
+**Status:** full stack working: backend (API, authentication, multi-tenancy, migrations, tests, Docker), web dashboard and landing page.
 
 Multi-tenant SaaS for landlords and small property managers to manage properties, clients, contracts, services and notes through a REST API, web dashboard and landing page.
 
@@ -12,7 +12,7 @@ Multi-tenant SaaS for landlords and small property managers to manage properties
 
 ## Overview
 
-LOCTIS is a project built for independent landlords and small property managers to manage properties, clients and contracts in one place.
+Nidaris (formerly LocTis) is a project built for independent landlords and small property managers to manage properties, clients and contracts in one place.
 
 Each landlord has an isolated workspace: properties, clients, contracts, services and notes are never shared between accounts.
 
@@ -34,11 +34,9 @@ Main technologies:
 
 ### Frontend
 
-The dashboard and landing page UI were initially generated with **v0 by Vercel** and then integrated with the backend API.
+The dashboard and the landing page are two separate Next.js applications, and the dashboard reads all of its data from the API. Both share the same visual identity: a street of Brazilian house facades, where each property in the account appears as a house.
 
-I used **Claude Code** as a development assistant mainly for frontend integration, along with some occasional debugging and testing support.
-
-AI was used as a development tool, not as a replacement for understanding the code. Since this is a learning project, I also used explanations of AI-assisted changes to understand what was being implemented and how it worked.
+I used **v0** and **Claude Code** to prototype the frontend.
 
 ---
 
@@ -63,7 +61,7 @@ This project was built to study concepts used in real backend systems:
 * [x] JWT authentication
 * [x] Password hashing with bcrypt
 * [x] Protected routes
-* [x] Landlord registration
+* [x] Landlord registration with email format and password length validation (8 to 72 characters)
 * [x] `GET /auth/me`
 
 ### Property Management
@@ -214,7 +212,6 @@ Filters can be combined with pagination.
 * TypeScript
 * Tailwind CSS
 * lucide-react
-* v0 by Vercel
 
 ### Infrastructure
 
@@ -270,12 +267,13 @@ git clone https://github.com/felipebsa/loctis.git
 cd loctis
 ```
 
-Create the required `.env` files and run:
+Copy `.env.example` to `.env` and `backend/.env.example` to `backend/.env`, fill in the values and run:
 
 ```bash
 docker compose up --build -d
-docker compose exec api alembic upgrade head
 ```
+
+The API container applies pending migrations when it starts.
 
 API:
 
@@ -311,7 +309,32 @@ Landing page:
 http://localhost:3001
 ```
 
-The landing page already uses the product's new name, **Nidaris**. The dashboard and the API still use LOCTIS. Set `NEXT_PUBLIC_APP_URL` so that its sign-in and sign-up buttons open the dashboard.
+Set `NEXT_PUBLIC_APP_URL` in `landing/` to the dashboard address so that the sign-in and sign-up buttons open it.
+
+---
+
+## Deployment
+
+The API, the dashboard and the landing page are deployed as three separate services. Deploy them in this order, because each one needs the address of the one before it.
+
+1. Create a PostgreSQL 16 database and copy its connection URL.
+2. Deploy the API from `backend/`, using its `Dockerfile`. It applies the migrations on startup and listens on `PORT` (8000 if unset). Use `/health` as the health check.
+3. Deploy the dashboard from `frontend/` as a Next.js project.
+4. Deploy the landing page from `landing/` as a Next.js project.
+5. Set `CORS_ORIGINS` in the API to the dashboard's final address and restart it.
+
+| Service   | Variable              | Value                                                                       |
+| --------- | --------------------- | --------------------------------------------------------------------------- |
+| API       | `DATABASE_URL`        | Connection URL of the production database                                   |
+| API       | `SECRET_KEY`          | New key: `python -c "import secrets; print(secrets.token_hex(32))"`         |
+| API       | `ALGORITHM`           | `HS256`                                                                     |
+| API       | `TOKEN_EXPIRED`       | Session length in minutes                                                   |
+| API       | `CORS_ORIGINS`        | Dashboard address, such as `https://app.example.com`, with no trailing slash |
+| Dashboard | `NEXT_PUBLIC_API_URL` | API address                                                                 |
+| Landing   | `NEXT_PUBLIC_APP_URL` | Dashboard address                                                           |
+| Landing   | `NEXT_PUBLIC_SITE_URL` | Landing page address                                                       |
+
+Next.js reads the `NEXT_PUBLIC_` variables during the build, so rebuild after changing them.
 
 ---
 
@@ -325,7 +348,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-The project currently has **85 tests** covering authentication, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **106 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 
@@ -351,13 +374,14 @@ Security-related scenarios include:
 * [x] Frontend integration
 * [x] Landing page
 * [ ] Payments and received-revenue reports
-* [ ] Production preparation
+* [x] Production preparation
+* [ ] Password recovery and email confirmation
 
 ---
 
 ## Current Status
 
-The first complete version of LOCTIS is working, including:
+The first complete version of Nidaris is working, including:
 
 * JWT authentication
 * Multi-tenant data isolation
@@ -379,6 +403,8 @@ Some features are not part of the current version yet:
 * The dashboard still uses API records to calculate some data instead of dedicated summary endpoints.
 * Notification state is stored locally in the browser.
 * Profile editing is not available yet.
+* Sign-up checks the email format but does not send a confirmation message, and there is no password recovery.
+* Login attempts are not rate limited.
 
 ### Next Steps
 
@@ -386,4 +412,4 @@ Some features are not part of the current version yet:
 * Dedicated summary endpoints for the dashboard
 * Event and change history
 * Profile editing
-* Security improvements and production preparation
+* Password recovery, email confirmation and login rate limiting
