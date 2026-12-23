@@ -2,10 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Emblema, Erro, Fachada } from '@/components/marca'
 import { useAuth } from '@/lib/auth'
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none focus:border-[#d4a72c] focus:ring-2 focus:ring-[#d4a72c]/10'
+// Rua de fundo da entrada (a mesma ordem da landing).
+const RUA = ['house', 'apartment', 'house', 'commercial_unit', 'house', 'apartment', 'commercial_unit', 'apartment', 'warehouse'].map((kind, i) => ({ id: [0, 0, 1, 0, 2, 1, 1, 2, 0][i], kind }))
 
 export function LoginScreen() {
   const { login, register } = useAuth()
@@ -35,61 +36,56 @@ export function LoginScreen() {
     }
   }
 
+  const entrar = mode === 'login'
   return (
-    <main className="loctis-shell flex min-h-screen items-center justify-center p-5 text-slate-100">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-white/[0.08] bg-[#0b0e22] p-7 shadow-2xl">
-        <img src="/loctis-logo-new.png" alt="LocTis" className="mb-6 h-auto w-[150px] object-contain object-left" />
-        <h1 className="font-serif text-2xl text-white">{mode === 'login' ? 'Entrar' : 'Criar conta'}</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          {mode === 'login' ? 'Acesse o painel do seu portfólio.' : 'Cada conta tem seus próprios dados, isolados.'}
-        </p>
-
-        <div className="mt-6 flex flex-col gap-4">
-          {mode === 'register' && (
-            <label className="flex flex-col gap-2 text-xs text-slate-400">
-              Nome
-              <input required value={name} onChange={e => setName(e.target.value)} className={inputClass} autoComplete="name" />
-            </label>
-          )}
-          <label className="flex flex-col gap-2 text-xs text-slate-400">
-            E-mail
-            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputClass} autoComplete="email" />
-          </label>
-          <label className="flex flex-col gap-2 text-xs text-slate-400">
-            Senha
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className={inputClass}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            />
-          </label>
+    <main className="escuro flex min-h-svh flex-col overflow-hidden bg-petroleo text-cal">
+      <div className="mx-auto grid w-full max-w-[1240px] flex-1 content-center items-center gap-x-20 gap-y-8 px-5 py-8 sm:px-8 lg:grid-cols-[1fr_420px]">
+        <div>
+          <span className="serifa flex items-center gap-4 text-[44px] lg:text-[56px]"><Emblema className="size-[92px] lg:size-[148px]" />Nidaris</span>
+          <p className="serifa mt-6 max-w-[9em] text-[52px] leading-[.96] max-lg:hidden lg:text-[92px]">A casa dos seus aluguéis</p>
         </div>
 
-        {error && <p role="alert" className="mt-4 rounded-lg border border-[#bd6870]/30 bg-[#bd6870]/10 px-3 py-2 text-xs text-[#e29aa1]">{error}</p>}
+        <form onSubmit={submit} className="w-full rounded-2xl bg-cal p-6 text-tinta sm:p-8 [&_:focus-visible]:outline-petroleo">
+          <h1 className="serifa text-[42px]">{entrar ? 'Entrar' : 'Criar conta'}</h1>
+          <p className="mt-1 text-cinza">{entrar ? 'Que bom ver você de volta.' : 'Leva menos de um minuto.'}</p>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#5146d8] text-xs font-semibold text-white shadow-lg shadow-[#5146d8]/30 transition hover:bg-[#635bff] disabled:opacity-60"
-        >
-          {busy && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'login' ? 'Entrar' : 'Criar conta'}
-        </button>
+          <div className="mt-6 grid gap-4">
+            {!entrar && (
+              <label className="grid gap-1.5 text-[15px] font-semibold">
+                Nome
+                <input required value={name} onChange={e => setName(e.target.value)} className="campo font-normal" autoComplete="name" />
+              </label>
+            )}
+            <label className="grid gap-1.5 text-[15px] font-semibold">
+              E-mail
+              <input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="campo font-normal" autoComplete="email" />
+            </label>
+            <label className="grid gap-1.5 text-[15px] font-semibold">
+              Senha
+              <input required type="password" minLength={entrar ? undefined : 8} maxLength={entrar ? undefined : 72} value={password} onChange={e => setPassword(e.target.value)} className="campo font-normal" autoComplete={entrar ? 'current-password' : 'new-password'} />
+              {!entrar && <span className="font-normal text-cinza">Pelo menos 8 caracteres.</span>}
+            </label>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login')
-            setError(null)
-          }}
-          className="mt-4 w-full text-center text-[11px] text-[#8d87ff] hover:text-[#d4a72c]"
-        >
-          {mode === 'login' ? 'Ainda não tem conta? Criar conta' : 'Já tem conta? Entrar'}
-        </button>
-      </form>
+          {error && <div className="mt-4 -mb-4"><Erro>{error}</Erro></div>}
+
+          <button type="submit" disabled={busy} className="botao botao-barro mt-6 min-h-[50px] w-full">
+            {busy && <Loader2 className="size-4 animate-spin" />}
+            {entrar ? 'Entrar' : 'Criar minha conta'}
+          </button>
+          <button type="button" onClick={() => { setMode(entrar ? 'register' : 'login'); setError(null) }} className="mt-3 min-h-11 w-full text-[15px] font-semibold underline decoration-1 underline-offset-4 hover:decoration-2">
+            {entrar ? 'Ainda não tenho conta' : 'Já tenho conta'}
+          </button>
+        </form>
+      </div>
+
+      <div aria-hidden="true" className="shrink-0">
+        <div className="flex items-end justify-center">
+          {RUA.map((casa, i) => <Fachada key={i} casa={casa} className="acesa max-w-none shrink-0 max-lg:h-[110px] max-lg:w-auto" style={{ '--t': `${15 + ((i * 7) % 17)}s`, '--d': `${(i * 5) % 11}s` } as React.CSSProperties} />)}
+        </div>
+        <div className="calcada h-8 border-t-4 border-tinta" />
+        <div className="h-6 bg-tinta" />
+      </div>
     </main>
   )
 }

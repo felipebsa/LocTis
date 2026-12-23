@@ -43,13 +43,22 @@ const TRANSLATIONS: Record<string, string> = {
     'A data de término deve ser depois do início e o valor deve ser maior que zero.',
 }
 
+// Regras do cadastro (422): o Pydantic responde em inglês, com o nome do campo em `loc`.
+const CAMPOS: Record<string, string> = {
+  email: 'Confira o e-mail. Ele precisa ser como nome@exemplo.com',
+  password: 'A senha precisa ter de 8 a 72 caracteres',
+}
+
 function errorMessage(detail: unknown): string {
   if (typeof detail === 'string') return TRANSLATIONS[detail] ?? detail
   if (Array.isArray(detail)) {
     // 422 do FastAPI: [{ loc: ['body','cpf'], msg: '...' }]
     return detail
-      .map((d: { loc?: (string | number)[]; msg?: string }) => `${(d.loc ?? []).slice(1).join('.')}: ${d.msg ?? 'inválido'}`)
-      .join('; ')
+      .map((d: { loc?: (string | number)[]; msg?: string }) => {
+        const campo = (d.loc ?? []).slice(1).join('.')
+        return CAMPOS[campo] ?? `${campo}: ${d.msg ?? 'inválido'}`
+      })
+      .join('. ')
   }
   return 'Erro inesperado'
 }

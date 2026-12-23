@@ -148,3 +148,16 @@ export function monthlySeries(data: AppData | null, months: number, propertyId?:
   }
   return points
 }
+
+// ---------- rua e linha do tempo ----------
+export const diasAte = (end: string) => Math.max(0, Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000))
+export const mesesAte = (end: string) => Math.ceil(diasAte(end) / 30.44)
+export const enderecoCurto = (address: string) => address.split(' - ')[0]
+
+// Contrato ativo e dentro do prazo do imóvel; se houver mais de um, o que acaba por último.
+export function vigenteDe(data: AppData | null, propertyId: number) {
+  const now = Date.now()
+  return data?.contracts
+    .filter(c => c.property_id === propertyId && c.status === 'active' && new Date(c.start_date).getTime() <= now && new Date(c.end_date).getTime() + 86_400_000 > now)
+    .sort((a, b) => b.end_date.localeCompare(a.end_date))[0]
+}

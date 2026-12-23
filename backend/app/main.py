@@ -34,6 +34,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# o provedor de hospedagem usa esta rota para saber se a API está no ar
+@app.get("/health", tags=["health"])
+def health():
+    return {"status": "ok"}
+
 #include routers
 app.include_router(landlord_router)
 app.include_router(service_router)

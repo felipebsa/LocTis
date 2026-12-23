@@ -1,52 +1,47 @@
 'use client'
 
+import { useState } from 'react'
 import { brl, brlCompact } from '@/lib/format'
 import type { MonthPoint } from '@/lib/dashboard'
 
-// Barras agrupadas por mês: receita contratada (roxo) x despesas com serviços (dourado).
-// Altura proporcional ao maior valor da série; passe o mouse numa barra para ver o valor exato.
+// Barras por mês: aluguéis em contrato (azul) e serviços (telha). Passe o mouse, toque ou use Tab para ver os valores.
 export function FinanceChart({ series }: { series: MonthPoint[] }) {
+  const [ativo, setAtivo] = useState<string | null>(null)
   const max = Math.max(0, ...series.flatMap(p => [p.revenue, p.expenses]))
 
   if (max === 0) {
     return (
-      <div className="mt-5 flex h-48 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-white/10 px-4 text-center">
-        <p className="text-xs text-slate-400">Ainda não há receitas nem despesas neste período.</p>
-        <p className="text-[11px] text-slate-600">Cadastre contratos e serviços para ver o gráfico.</p>
+      <div className="mt-5 grid h-48 place-content-center gap-1 rounded-lg border-[1.5px] border-dashed border-cinza/60 px-4 text-center">
+        <p className="font-semibold">Nenhum valor neste período</p>
+        <p className="text-[15px] text-cinza">Cadastre contratos e serviços para ver o gráfico.</p>
       </div>
     )
   }
 
-  const heightOf = (value: number) => (value > 0 ? `${Math.max((value / max) * 100, 2)}%` : '0%')
+  const altura = (value: number) => (value > 0 ? `${Math.max((value / max) * 100, 2)}%` : '0%')
+  const ponto = series.find(p => p.key === ativo) ?? series[series.length - 1]
 
   return (
     <div className="mt-5">
-      <div className="flex h-44 gap-3">
-        <div className="flex w-14 shrink-0 flex-col justify-between text-right text-[10px] text-slate-600">
-          <span>{brlCompact(max)}</span>
-          <span>R$ 0</span>
-        </div>
-        <div className="flex flex-1 items-end gap-3 border-b border-white/[0.08]" role="img" aria-label="Receita contratada e despesas com serviços por mês">
+      <dl className="flex flex-wrap gap-x-7 gap-y-1 text-[15px]" aria-live="polite">
+        <div className="font-semibold capitalize">{ponto.label}</div>
+        <div className="flex items-center gap-2"><i className="size-3 rounded-[3px] bg-azul" /><dt>Aluguéis</dt><dd className="font-semibold tabular-nums">{brl(ponto.revenue)}</dd></div>
+        <div className="flex items-center gap-2"><i className="size-3 rounded-[3px] bg-telha" /><dt>Serviços</dt><dd className="font-semibold tabular-nums">{brl(ponto.expenses)}</dd></div>
+      </dl>
+      <div className="mt-4 flex gap-3">
+        <div className="flex h-44 w-14 shrink-0 flex-col justify-between text-right text-[13px] text-cinza"><span>{brlCompact(max)}</span><span>R$ 0</span></div>
+        <div className="flex min-w-0 flex-1" onPointerLeave={() => setAtivo(null)}>
           {series.map(point => (
-            <div key={point.key} className="flex h-full min-w-0 flex-1 items-end gap-1">
-              <div className="w-1/2 rounded-t bg-gradient-to-t from-[#3b35a8] via-[#756bf0] to-[#b3aaff]" style={{ height: heightOf(point.revenue) }} title={`${point.label} · Receita: ${brl(point.revenue)}`} />
-              <div className="w-1/2 rounded-t bg-gradient-to-t from-[#916d19] via-[#d4a72c] to-[#f3d77b]" style={{ height: heightOf(point.expenses) }} title={`${point.label} · Despesas: ${brl(point.expenses)}`} />
-            </div>
+            <button key={point.key} type="button" onPointerEnter={() => setAtivo(point.key)} onFocus={() => setAtivo(point.key)} onClick={() => setAtivo(point.key)} className="min-w-0 flex-1 cursor-default rounded-md" aria-label={`${point.label}: aluguéis ${brl(point.revenue)}, serviços ${brl(point.expenses)}`}>
+              <span className={`flex h-44 items-end justify-center gap-0.5 border-b-2 border-tinta px-[12%] transition-colors ${point.key === ponto.key ? 'bg-areia/70' : ''}`}>
+                <i className="max-w-9 flex-1 rounded-t bg-azul" style={{ height: altura(point.revenue) }} />
+                <i className="max-w-9 flex-1 rounded-t bg-telha" style={{ height: altura(point.expenses) }} />
+              </span>
+              <span className="mt-1.5 block truncate text-center text-[13px] capitalize text-cinza">{point.label}</span>
+            </button>
           ))}
         </div>
       </div>
-      <div className="ml-[68px] mt-2 flex gap-3 text-[10px] capitalize text-slate-600">
-        {series.map(point => <span key={point.key} className="min-w-0 flex-1 truncate text-center">{point.label}</span>)}
-      </div>
-    </div>
-  )
-}
-
-export function ChartLegend() {
-  return (
-    <div className="mt-3 flex gap-5 text-[11px] text-slate-500">
-      <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#635bff]" />Receita contratada</span>
-      <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#d6a64a]" />Despesas com serviços</span>
     </div>
   )
 }

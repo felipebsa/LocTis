@@ -1,30 +1,14 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { AuthProvider } from '@/lib/auth'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'LocTis · Gestão inteligente para locadores',
-  description: 'Painel de gestão inteligente para propriedades, clientes, contratos e serviços.',
-  generator: 'v0.app',
-  icons: {
-    icon: [
-      {
-        url: '/icon-dark-32x32.png',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
+  title: 'Nidaris, a casa dos seus aluguéis',
+  description: 'Organize imóveis, clientes, contratos, serviços e finanças em um único lugar.',
+  icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
-export const viewport: Viewport = {
-  colorScheme: 'dark',
-  themeColor: '#060817',
-}
+export const viewport: Viewport = { themeColor: '#0C4350', colorScheme: 'light' }
 
 export default function RootLayout({
   children,
@@ -35,7 +19,6 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className="antialiased">
         <AuthProvider>{children}</AuthProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )
