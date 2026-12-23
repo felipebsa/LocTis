@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, FilePenLine, FileSpreadsheet, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
-import { LinhaDoTempo } from '@/components/linha-do-tempo'
-import { Emblema, Erro, Fachada, Selo, Titulo, type Tom } from '@/components/marca'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, FilePenLine, FileSpreadsheet, Loader2, MessageCircle, Plus, Search, Trash2 } from 'lucide-react'
+import { Carregando, Emblema, Erro, Selo, Titulo, type Tom } from '@/components/marca'
+import { Modal } from '@/components/modal'
 import { Quadro } from '@/components/quadro'
 import { api, downloadFile, importSpreadsheet, type Contract, type ImportResult, type Note, type NoteEntityType, type Page } from '@/lib/api'
 import {
@@ -19,7 +19,7 @@ import {
   onlyDigits,
   parseMoney,
 } from '@/lib/format'
-import { diasAte, enderecoCurto, vigenteDe, type AppData } from '@/lib/dashboard'
+import { contratoAtivoDe, diasAte, enderecoCurto, prazo, type AppData } from '@/lib/dashboard'
 
 // ======================================================================
 // Tipos e helpers
@@ -27,10 +27,10 @@ import { diasAte, enderecoCurto, vigenteDe, type AppData } from '@/lib/dashboard
 export type ResourcePageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>
+export type Row = Record<string, any>
 type Option = { value: string; label: string }
 type Values = Record<string, string>
-type Lookups = { properties: Row[]; clients: Row[] }
+type Lookups = Pick<AppData, 'properties' | 'clients'>
 
 type FieldDef = {
   key: string
@@ -65,10 +65,7 @@ type ResourceDef = {
   newLabel: string
   fields: FieldDef[]
   extras?: ExtrasCfg
-  statusOptions?: Option[] // habilita o filtro por status (?status=)
-  searchParam?: string // habilita a busca por texto (?address= / ?name=)
-  searchPlaceholder?: string
-  card: (row: Row, lk: Lookups) => { title: string; subtitle: string; badge?: string; meta: [string, string][] }
+  searchPlaceholder: string
   details: (row: Row, lk: Lookups) => [string, string][]
   toForm: (row: Row) => Values
   toPayload: (values: Values, original?: Row | null) => Record<string, unknown> // lança Error com a mensagem de validação
@@ -105,7 +102,7 @@ const CONTRACT_STATUS: Option[] = [
   { value: 'expired', label: 'Vencido' },
   { value: 'terminated', label: 'Encerrado' },
 ]
-const SERVICE_STATUS: Option[] = [
+export const SERVICE_STATUS: Option[] = [
   { value: 'pending', label: 'Pendente' },
   { value: 'in_progress', label: 'Em andamento' },
   { value: 'completed', label: 'Concluído' },
@@ -241,11 +238,9 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
   Imóveis: {
     path: 'property',
     title: 'Imóveis',
-    subtitle: 'Todas as casas da sua rua.',
+    subtitle: 'Onde fica, quem mora e em que situação está.',
     newLabel: 'Novo imóvel',
-    statusOptions: PROPERTY_STATUS,
-    searchParam: 'address',
-    searchPlaceholder: 'Buscar por endereço...',
+    searchPlaceholder: 'Buscar por endereço ou cliente...',
     fields: [
       { key: 'address', label: 'Endereço', type: 'text', required: true, wide: true, placeholder: 'Rua das Flores, 123 - Centro, São Paulo/SP', maxLength: 200 },
       { key: 'cep', label: 'CEP', type: 'text', required: true, mask: 'cep', placeholder: '01001-000', maxLength: 9, hint: '8 dígitos' },
@@ -258,12 +253,6 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       defsFor: v => KIND_EXTRAS[v.kind] ?? [],
       allDefs: PROPERTY_EXTRAS_ALL,
     },
-    card: r => ({
-      title: r.address,
-      subtitle: r.cep ? `CEP ${maskCep(r.cep)}` : 'CEP não informado',
-      badge: labelOf(PROPERTY_STATUS, r.status),
-      meta: [['Tipo', labelOf(KIND, r.kind)], ['Cadastrado em', fmtDateTime(r.created_at).slice(0, 10)]],
-    }),
     details: r => [
       ['Endereço', r.address],
       ['CEP', r.cep ? maskCep(r.cep) : '—'],
@@ -284,19 +273,13 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     title: 'Clientes',
     subtitle: 'Quem aluga de você e como falar com cada um.',
     newLabel: 'Novo cliente',
-    searchParam: 'name',
-    searchPlaceholder: 'Buscar por nome...',
+    searchPlaceholder: 'Buscar por nome, telefone ou imóvel...',
     fields: [
       { key: 'name', label: 'Nome', type: 'text', required: true, wide: true, placeholder: 'Maria da Silva', maxLength: 120 },
       { key: 'cpf', label: 'CPF/CNPJ', type: 'text', required: true, mask: 'cpf', placeholder: '000.000.000-00', maxLength: 18, hint: 'CPF ou CNPJ' },
       { key: 'phone', label: 'Telefone', type: 'text', mask: 'phone', placeholder: '(11) 99999-8888', maxLength: 15, hint: 'Opcional' },
       { key: 'email', label: 'E-mail', type: 'email', wide: true, placeholder: 'maria@email.com', maxLength: 120, hint: 'Opcional' },
     ],
-    card: r => ({
-      title: r.name,
-      subtitle: r.email || (r.phone ? maskPhone(r.phone) : 'Sem contato cadastrado'),
-      meta: [['CPF/CNPJ', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—']],
-    }),
     details: r => [['Nome', r.name], ['CPF/CNPJ', hideCpf(r.cpf)], ['Telefone', r.phone ? maskPhone(r.phone) : '—'], ['E-mail', r.email || '—']],
     toForm: r => ({ name: r.name, cpf: maskCpf(r.cpf), phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '' }),
     toPayload: v => {
@@ -316,7 +299,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     title: 'Contratos',
     subtitle: 'Quando cada um começa, quando acaba e quanto vale.',
     newLabel: 'Novo contrato',
-    statusOptions: CONTRACT_STATUS,
+    searchPlaceholder: 'Buscar por imóvel ou cliente...',
     fields: [
       { key: 'property_id', label: 'Imóvel', type: 'relation', relation: 'property', required: true, wide: true },
       { key: 'client_id', label: 'Cliente', type: 'relation', relation: 'client', required: true, wide: true },
@@ -331,12 +314,6 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       defsFor: () => CONTRACT_EXTRAS,
       allDefs: CONTRACT_EXTRAS,
     },
-    card: (r, lk) => ({
-      title: `Contrato #${r.id}`,
-      subtitle: `${propLabel(lk, r.property_id)} · ${clientLabel(lk, r.client_id)}`,
-      badge: labelOf(CONTRACT_STATUS, r.status),
-      meta: [['Valor', brl(r.value)], ['Vigência', `${fmtDay(r.start_date)} → ${fmtDay(r.end_date)}`]],
-    }),
     details: (r, lk) => [
       ['Imóvel', propLabel(lk, r.property_id)],
       ['Cliente', clientLabel(lk, r.client_id)],
@@ -373,7 +350,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     title: 'Serviços',
     subtitle: 'Consertos e manutenções dos seus imóveis.',
     newLabel: 'Novo serviço',
-    statusOptions: SERVICE_STATUS,
+    searchPlaceholder: 'Buscar por serviço ou imóvel...',
     fields: [
       { key: 'property_id', label: 'Imóvel', type: 'relation', relation: 'property', required: true, wide: true },
       { key: 'name', label: 'Serviço', type: 'text', required: true, wide: true, placeholder: 'Troca de fechadura', maxLength: 120 },
@@ -381,12 +358,6 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       { key: 'value', label: 'Valor (R$)', type: 'money', required: true, placeholder: '250,00' },
       { key: 'status', label: 'Status', type: 'select', required: true, options: SERVICE_STATUS },
     ],
-    card: (r, lk) => ({
-      title: r.name,
-      subtitle: propLabel(lk, r.property_id),
-      badge: labelOf(SERVICE_STATUS, r.status),
-      meta: [['Valor', brl(r.value)], ['Descrição', r.description]],
-    }),
     details: (r, lk) => [
       ['Serviço', r.name],
       ['Imóvel', propLabel(lk, r.property_id)],
@@ -406,11 +377,13 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
 // ======================================================================
 // Peças visuais pequenas
 // ======================================================================
-const TOM: Record<string, Tom> = {
-  Ativo: 'ok', Alugado: 'ok', Concluído: 'ok', Pendente: 'pend', 'Em andamento': 'pend', 'Em manutenção': 'pend', Vencido: 'vence',
-}
-function Badge({ label }: { label: string }) {
-  return <Selo tom={TOM[label] ?? 'vago'}>{label}</Selo>
+const TOM_IMOVEL: Record<string, Tom> = { rented: 'ok', available: 'aviso', maintenance: 'aviso', inactive: 'neutro' }
+export const SeloImovel = ({ status }: { status: string }) => <Selo tom={TOM_IMOVEL[status] ?? 'neutro'}>{labelOf(PROPERTY_STATUS, status)}</Selo>
+
+export function SeloContrato({ c }: { c: Contract }) {
+  if (c.status !== 'active') return <Selo tom={c.status === 'pending' ? 'aviso' : 'neutro'}>{labelOf(CONTRACT_STATUS, c.status)}</Selo>
+  const dias = diasAte(c.end_date)
+  return <Selo tom={dias < 0 ? 'atraso' : dias <= 60 ? 'aviso' : 'ok'}>{dias <= 60 ? prazo(c.end_date) : 'Ativo'}</Selo>
 }
 
 // Exportar / importar planilha Excel (Imóveis e Clientes)
@@ -444,7 +417,7 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1">
-        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'nidaris-dados.xlsx'))} className="botao botao-leve px-3">
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'nidaris-dados.xlsx'))} className="botao botao-leve px-3 max-md:hidden">
           <ArrowDownToLine className="size-4.5" />Exportar Excel
         </button>
         <button disabled={busy} onClick={() => input.current?.click()} className="botao botao-leve px-3">
@@ -474,81 +447,31 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
 function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <div className="painel grid min-h-64 place-content-center justify-items-center gap-4 px-6 text-center">
-      <Emblema claro className="size-28" />
-      <p className="serifa text-[28px]">{title}</p>
+      <Emblema claro className="size-24" />
+      <p className="text-[18px] font-semibold">{title}</p>
       {action}
     </div>
   )
 }
 
-function Carregando() {
-  return <div className="painel h-72 animate-pulse" role="status"><span className="sr-only">Carregando</span></div>
-}
-
-function Pager({ data, onPage }: { data: Page<unknown>; onPage: (n: number) => void }) {
+export function Pager({ total, pagina, paginas, onPage }: { total: number; pagina: number; paginas: number; onPage: (n: number) => void }) {
   return (
-    <div className="mt-4 flex min-h-11 items-center justify-between text-[15px]">
-      <span>{data.total} {data.total === 1 ? 'registro' : 'registros'}</span>
-      {data.page_max > 1 && (
-        <div className="flex items-center gap-2">
-          <button disabled={data.page_atual <= 1} onClick={() => onPage(data.page_atual - 1)} className="icone" aria-label="Página anterior"><ChevronLeft className="size-5" /></button>
-          <span>Página {data.page_atual} de {data.page_max}</span>
-          <button disabled={data.page_atual >= data.page_max} onClick={() => onPage(data.page_atual + 1)} className="icone" aria-label="Próxima página"><ChevronRight className="size-5" /></button>
-        </div>
+    <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-cinza">
+      <span>{total} {total === 1 ? 'registro' : 'registros'}</span>
+      {paginas > 1 && (
+        <nav aria-label="Páginas" className="flex items-center gap-1">
+          <button disabled={pagina <= 1} onClick={() => onPage(pagina - 1)} className="icone" aria-label="Página anterior"><ChevronLeft className="size-5" /></button>
+          <span className="tabular-nums">Página {pagina} de {paginas}</span>
+          <button disabled={pagina >= paginas} onClick={() => onPage(pagina + 1)} className="icone" aria-label="Próxima página"><ChevronRight className="size-5" /></button>
+        </nav>
       )}
     </div>
   )
 }
 
-// <dialog> nativo: prende o foco, fecha no Esc e devolve o foco a quem abriu.
-function Modal({ title, topo, onClose, children }: { title: string; topo?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    if (d && !d.open) {
-      d.showModal()
-      // formulário: foco no primeiro campo; detalhes: na própria janela
-      ;(d.querySelector<HTMLElement>('form input, form select') ?? d).focus()
-    }
-    return () => d?.close()
-  }, [])
-  return (
-    <dialog ref={ref} tabIndex={-1} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onPointerDown={e => e.target === e.currentTarget && onClose()} className="max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl bg-cal outline-none">
-      {topo}
-      <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
-        <h2 className="serifa text-[34px]">{title}</h2>
-        <button onClick={onClose} className="icone -mr-2" aria-label="Fechar"><X className="size-5" /></button>
-      </div>
-      {children}
-    </dialog>
-  )
-}
-
-// ======================================================================
-// Dados auxiliares: imóveis e clientes (para mostrar nomes e preencher selects)
-// ======================================================================
-function useLookups(): Lookups {
-  const [lk, setLk] = useState<Lookups>({ properties: [], clients: [] })
-  useEffect(() => {
-    let off = false
-    Promise.all([
-      api<Page<Row>>('/property/get/all', { query: { limit: 100 } }),
-      api<Page<Row>>('/client/get/all', { query: { limit: 100 } }),
-    ])
-      .then(([p, c]) => !off && setLk({ properties: p.items, clients: c.items }))
-      .catch(() => {})
-    return () => {
-      off = true
-    }
-  }, [])
-  return lk
-}
-
 // ======================================================================
 // Notas
 // ======================================================================
-const COR_NOTA: Record<NoteEntityType, string> = { property: 'bg-pessego', client: 'bg-verdete', contract: 'bg-cal', service: 'bg-linha' }
-
 function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () => void; showEntity?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(note.content)
@@ -576,12 +499,12 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
   }
 
   return (
-    <article className={`flex flex-col justify-between rounded-[4px_4px_22px_4px] p-5 ${showEntity ? COR_NOTA[note.entity_type] : 'bg-areia'}`}>
+    <article className={`flex flex-col justify-between rounded-lg p-4 ${showEntity ? 'border border-linha bg-white' : 'bg-papel'}`}>
       <div>
         {editing ? (
           <textarea value={draft} onChange={e => setDraft(e.target.value)} className="campo min-h-24 py-2.5" aria-label="Texto da nota" />
         ) : (
-          <p className={`whitespace-pre-wrap ${showEntity ? 'text-[18px] leading-snug' : ''}`}>{note.content}</p>
+          <p className="whitespace-pre-wrap">{note.content}</p>
         )}
         {error && <div className="mt-2"><Erro>{error}</Erro></div>}
       </div>
@@ -605,7 +528,7 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
   )
 }
 
-function RecordNotes({ type, id }: { type: NoteEntityType; id: number }) {
+export function RecordNotes({ type, id }: { type: NoteEntityType; id: number }) {
   const [notes, setNotes] = useState<Note[]>([])
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -682,7 +605,7 @@ export function NotesPage() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.items.map(n => <NoteItem key={n.id} note={n} showEntity onChanged={() => setReload(r => r + 1)} />)}
           </div>
-          <Pager data={data} onPage={setPageNum} />
+          <div className="mt-3"><Pager total={data.total} pagina={data.page_atual} paginas={data.page_max} onPage={setPageNum} /></div>
         </>
       )}
     </>
@@ -697,7 +620,7 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
   const isSelect = f.type === 'select' || f.type === 'relation'
   const inputMode = f.type === 'money' || f.type === 'int' || f.mask === 'cpf' || f.mask === 'cep' ? 'numeric' : f.type === 'decimal' ? 'decimal' : f.mask === 'phone' ? 'tel' : undefined
   return (
-    <label className={`flex flex-col gap-1.5 text-[15px] ${f.wide ? 'sm:col-span-2' : ''}`}>
+    <label className={`flex flex-col gap-1.5 text-[14px] ${f.wide ? 'sm:col-span-2' : ''}`}>
       <span className="font-semibold">{f.label}{!f.required && !f.hint && <span className="font-normal text-cinza"> (opcional)</span>}</span>
       {isSelect ? (
         <select required={f.required} value={value} onChange={e => set(name, e.target.value)} className="campo">
@@ -727,10 +650,11 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
   )
 }
 
-function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; row: Row | null; lookups: Lookups; onClose: () => void; onSaved: () => void }) {
+export function FormModal({ page, row, preset, lookups, onClose, onSaved }: { page: ResourcePageKey; row: Row | null; preset?: Values; lookups: Lookups; onClose: () => void; onSaved: () => void }) {
+  const def = RESOURCES[page]
   const [values, setValues] = useState<Values>(() => {
     if (row) return { ...def.toForm(row), ...(def.extras ? extrasToForm(row.extra_data, def.extras.allDefs) : {}) }
-    return Object.fromEntries(def.fields.map(f => [f.key, f.type === 'select' ? f.options![0].value : '']))
+    return { ...Object.fromEntries(def.fields.map(f => [f.key, f.type === 'select' ? f.options![0].value : ''])), ...preset }
   })
   // "Opções avançadas" começa aberto só se o registro já tiver algum extra salvo
   const [showAdvanced, setShowAdvanced] = useState(() => !!row && !!def.extras?.advanced && Object.keys(extrasToForm(row.extra_data, def.extras.allDefs)).length > 0)
@@ -791,9 +715,9 @@ function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; 
         )}
 
         {error && <div className="px-6"><Erro>{error}</Erro></div>}
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-cal px-6 py-4">
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-white px-6 py-3">
           <button type="button" onClick={onClose} className="botao botao-leve">Cancelar</button>
-          <button type="submit" disabled={saving} className="botao botao-barro">
+          <button type="submit" disabled={saving} className="botao botao-principal">
             {saving && <Loader2 className="size-3.5 animate-spin" />}
             Salvar
           </button>
@@ -804,178 +728,169 @@ function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; 
 }
 
 // ======================================================================
-// Página genérica (lista + filtros + paginação + criar/editar/excluir + detalhes)
+// Páginas de lista: busca, filtro, criar, editar, excluir e detalhes
 // ======================================================================
-export function ResourcePage({ page, data: tudo, initialStatus = '', openId, onChanged }: { page: ResourcePageKey; data: AppData | null; initialStatus?: string; openId?: number; onChanged: () => void }) {
-  const def = RESOURCES[page]
-  const lookups = useLookups()
+export const POR_PAGINA = 20
 
-  const [pageNum, setPageNum] = useState(1)
-  const [search, setSearch] = useState('')
-  const [debounced, setDebounced] = useState('')
-  const [status, setStatus] = useState(initialStatus)
-  const [data, setData] = useState<Page<Row> | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [reload, setReload] = useState(0)
-  const [form, setForm] = useState<{ row: Row | null } | null>(null)
-  const [detail, setDetail] = useState<Row | null>(null)
+const FILTROS: Partial<Record<ResourcePageKey, { label: string; status: string[] }[]>> = {
+  Imóveis: [
+    { label: 'Todos', status: [] },
+    { label: 'Alugados', status: ['rented'] },
+    { label: 'Vagos', status: ['available'] },
+    { label: 'Manutenção', status: ['maintenance'] },
+    { label: 'Inativos', status: ['inactive'] },
+  ],
+  Contratos: [
+    { label: 'Ativos', status: ['active'] },
+    { label: 'Pendentes', status: ['pending'] },
+    { label: 'Encerrados', status: ['expired', 'terminated'] },
+  ],
+}
 
-  // veio de um clique na rua ou em "Para resolver": abre direto o registro
-  useEffect(() => {
-    if (!openId) return
-    let off = false
-    api<Row>(`/${def.path}/get/id/${openId}`).then(r => !off && setDetail(r)).catch(e => !off && setError(errMsg(e)))
-    return () => {
-      off = true
-    }
-  }, [def, openId])
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-  // espera o usuário parar de digitar antes de chamar a API
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setDebounced(search)
-      setPageNum(1)
-    }, 350)
-    return () => clearTimeout(t)
-  }, [search])
+type Linha = { row: Row; titulo: string; sub: string; meio?: string; valor?: string; selo?: React.ReactNode; busca: string }
 
-  useEffect(() => {
-    let off = false
-    const query: Record<string, string | number | undefined> = { page: pageNum, limit: PAGE_SIZE, status: status || undefined }
-    if (def.searchParam) query[def.searchParam] = debounced || undefined
-    api<Page<Row>>(`/${def.path}/get/all`, { query })
-      .then(res => {
-        if (off) return
-        if (res.items.length === 0 && pageNum > 1) return setPageNum(pageNum - 1) // apagou o último item da página
-        setData(res)
-        setError(null)
+function linhasDe(page: ResourcePageKey, data: AppData): Linha[] {
+  const imovel = (id: number) => enderecoCurto(propLabel(data, id))
+  if (page === 'Imóveis')
+    return data.properties
+      .map(p => {
+        const contrato = contratoAtivoDe(data, p.id)
+        const morador = contrato && clientLabel(data, contrato.client_id)
+        return { row: p, titulo: enderecoCurto(p.address), sub: morador ?? labelOf(KIND, p.kind), meio: labelOf(KIND, p.kind), valor: contrato && brl(contrato.value), selo: <SeloImovel status={p.status} />, busca: `${p.address} ${morador ?? ''}` }
       })
-      .catch(e => !off && setError(errMsg(e)))
-    return () => {
-      off = true
-    }
-  }, [def, pageNum, debounced, status, reload])
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
+  if (page === 'Clientes')
+    return data.clients
+      .map(c => {
+        const onde = data.contracts.filter(k => k.client_id === c.id && k.status === 'active').map(k => imovel(k.property_id)).join(', ')
+        return { row: c, titulo: c.name, sub: onde || 'Sem contrato ativo', meio: c.phone ? maskPhone(c.phone) : c.email ?? '', busca: `${c.name} ${c.phone ?? ''} ${c.email ?? ''} ${onde}` }
+      })
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+  if (page === 'Contratos')
+    return [...data.contracts]
+      .sort((a, b) => (a.status === 'active' ? a.end_date.localeCompare(b.end_date) : b.end_date.localeCompare(a.end_date)))
+      .map(c => ({ row: c, titulo: imovel(c.property_id), sub: clientLabel(data, c.client_id), meio: `${fmtDay(c.start_date)} a ${fmtDay(c.end_date)}`, valor: brl(c.value), selo: <SeloContrato c={c} />, busca: `${propLabel(data, c.property_id)} ${clientLabel(data, c.client_id)}` }))
+  return []
+}
+
+export const linkWhatsApp = (phone: string, texto?: string) => `https://wa.me/55${onlyDigits(phone)}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`
+
+export async function excluirRegistro(path: NoteEntityType, id: number) {
+  const pagos = path === 'contract' ? ' Os aluguéis recebidos deste contrato também serão apagados.' : ''
+  if (!window.confirm(`Excluir este registro? As notas ligadas a ele também serão removidas.${pagos}`)) return false
+  await api(`/${path}/delete/${id}`, { method: 'DELETE' })
+  return true
+}
+
+export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page: ResourcePageKey; data: AppData | null; openId?: number; onChanged: () => void; onImovel: (id: number) => void }) {
+  const def = RESOURCES[page]
+  const filtros = FILTROS[page]
+  const [search, setSearch] = useState('')
+  const [filtro, setFiltro] = useState(0)
+  const [tipo, setTipo] = useState('')
+  const [pagina, setPagina] = useState(1)
+  const [error, setError] = useState<string | null>(null)
+  const [form, setForm] = useState<{ row: Row | null } | null>(null)
+  const [aberto, setAberto] = useState<number | null>(openId ?? null)
+
+  const registros: Row[] = !data ? [] : page === 'Clientes' ? data.clients : page === 'Contratos' ? data.contracts : page === 'Serviços' ? data.services : data.properties
+  const detail = registros.find(r => r.id === aberto)
+  const abrir = (row: Row) => (page === 'Imóveis' ? onImovel(row.id) : setAberto(row.id))
 
   async function remove(row: Row) {
-    if (!window.confirm(`Excluir este registro? As notas ligadas a ele também serão removidas.`)) return
+    setError(null)
     try {
-      await api(`/${def.path}/delete/${row.id}`, { method: 'DELETE' })
-      setReload(r => r + 1)
-      onChanged()
+      if (await excluirRegistro(def.path, row.id)) onChanged()
     } catch (e) {
       setError(errMsg(e))
     }
+    setAberto(null)
   }
 
-  const novo = <button onClick={() => setForm({ row: null })} className="botao botao-barro"><Plus className="size-5" />{def.newLabel}</button>
-  const acoes = (row: Row, nome: string) => (
-    <>
-      <button onClick={() => setForm({ row })} className="icone" aria-label={`Editar ${nome}`} title="Editar"><FilePenLine className="size-4.5" /></button>
-      <button onClick={() => remove(row)} className="icone hover:text-telha" aria-label={`Excluir ${nome}`} title="Excluir"><Trash2 className="size-4.5" /></button>
-    </>
-  )
+  const novo = <button onClick={() => setForm({ row: null })} className="botao botao-principal"><Plus className="size-5" />{def.newLabel}</button>
+  const termo = semAcento(search.trim())
+  const status = filtros?.[filtro].status ?? []
+  const linhas = data ? linhasDe(page, data).filter(l => (!status.length || status.includes(l.row.status)) && (!tipo || l.row.kind === tipo) && semAcento(l.busca).includes(termo)) : []
+  const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA))
+  const atual = Math.min(pagina, paginas) // a última página pode sumir depois de uma exclusão
+  const servicos = data?.services.filter(x => semAcento(`${x.name} ${propLabel(data, x.property_id)}`).includes(termo)) ?? []
 
   return (
     <>
-      <Titulo sub={def.subtitle} acao={novo}>{def.title}</Titulo>
-
-      <div className="mb-5 flex flex-wrap items-start gap-3 empty:hidden">
-        {def.searchParam && (
-          <div className="relative min-w-60 flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-cinza" />
-            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={def.searchPlaceholder} aria-label={def.searchPlaceholder} className="campo pl-11" />
-          </div>
-        )}
-        {def.statusOptions && page !== 'Serviços' && (
-          <select value={status} onChange={e => { setStatus(e.target.value); setPageNum(1) }} className="campo w-auto" aria-label="Filtrar por status">
-            <option value="">Todos os status</option>
-            {def.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        )}
-        {(page === 'Imóveis' || page === 'Clientes') && <div className="sm:ml-auto"><ExcelBar onImported={() => { setReload(r => r + 1); onChanged() }} /></div>}
-      </div>
-
+      <Titulo sub={def.subtitle} acao={<span className="max-lg:hidden">{novo}</span>}>{def.title}</Titulo>
       {error && <Erro>{error}</Erro>}
 
-      {page === 'Serviços' ? (
-        !tudo ? (
-          !error && <Carregando />
-        ) : tudo.services.length === 0 ? (
-          <EmptyState title="Nenhum serviço cadastrado ainda" action={novo} />
-        ) : (
-          <Quadro data={tudo} onOpen={setDetail} acoes={s => acoes(s, s.name)} onChanged={onChanged} />
-        )
-      ) : !data ? (
-        !error && <Carregando />
-      ) : data.items.length === 0 ? (
-        <EmptyState title={debounced || status ? 'Nada encontrado com esses filtros' : `Nenhum registro em ${def.title.toLowerCase()} ainda`} action={debounced || status ? undefined : novo} />
+      {!data ? (
+        <Carregando />
+      ) : registros.length === 0 ? (
+        <>
+          <EmptyState title={`Nenhum registro em ${def.title.toLowerCase()} ainda`} action={novo} />
+          {(page === 'Imóveis' || page === 'Clientes') && <div className="mt-4"><ExcelBar onImported={onChanged} /></div>}
+        </>
       ) : (
         <>
-          {page === 'Contratos' ? (
-            <LinhaDoTempo contratos={data.items as Contract[]} imovel={id => enderecoCurto(propLabel(lookups, id))} cliente={id => clientLabel(lookups, id)} onOpen={setDetail} acoes={c => acoes(c, `contrato ${c.id}`)} />
-          ) : page === 'Imóveis' ? (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-y-9 pt-3 max-sm:grid-cols-2">
-              {data.items.map(row => {
-                const contrato = vigenteDe(tudo, row.id)
-                const dias = contrato ? diasAte(contrato.end_date) : 0
-                return (
-                  <li key={row.id} className="group relative flex flex-col items-center text-center">
-                    <span className="flex h-[176px] w-full items-end justify-center border-b-[3px] border-tinta px-2"><Fachada casa={row as { id: number; kind: string }} escala={0.88} className={`transition-transform duration-300 ease-sai group-hover:-translate-y-1 ${row.status === 'rented' ? '' : 'opacity-50'}`} /></span>
-                    <button onClick={() => setDetail(row)} className="mt-3 line-clamp-2 px-1 font-semibold leading-snug after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">{enderecoCurto(row.address)}</button>
-                    <span className="mb-2 mt-0.5 text-[15px] text-cinza">{labelOf(KIND, row.kind)}{contrato && `, ${brl(contrato.value)}`}</span>
-                    {contrato && dias <= 60 ? <Selo tom="vence">{dias === 0 ? 'Vence hoje' : `Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`}</Selo> : <Badge label={labelOf(PROPERTY_STATUS, row.status)} />}
-                    <span className="z-10 mt-1 flex">{acoes(row, row.address)}</span>
-                  </li>
-                )
-              })}
-            </ul>
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4.5 -translate-y-1/2 text-cinza" />
+              <input type="search" value={search} onChange={e => { setSearch(e.target.value); setPagina(1) }} placeholder={def.searchPlaceholder} aria-label={def.searchPlaceholder} className="campo pl-10" />
+            </div>
+            {page === 'Imóveis' && (
+              <select value={tipo} onChange={e => { setTipo(e.target.value); setPagina(1) }} aria-label="Tipo de imóvel" className="campo sm:w-auto">
+                <option value="">Todos os tipos</option>
+                {KIND.map(k => <option key={k.value} value={k.value}>{k.label} ({data.properties.filter(p => p.kind === k.value).length})</option>)}
+              </select>
+            )}
+            {filtros && (
+              <div className="flex max-w-full gap-1 overflow-x-auto" role="group" aria-label="Filtrar">
+                {filtros.map((f, i) => <button key={f.label} onClick={() => { setFiltro(i); setPagina(1) }} aria-pressed={i === filtro} className="aba">{f.label}</button>)}
+              </div>
+            )}
+          </div>
+
+          {page === 'Serviços' ? (
+            <Quadro data={{ ...data, services: servicos }} onOpen={s => setAberto(s.id)} onChanged={onChanged} />
+          ) : linhas.length === 0 ? (
+            <p className="painel px-5 py-8 text-center text-cinza">Nada encontrado{termo ? ' com essa busca' : ' neste filtro'}.</p>
           ) : (
-            <ul className="painel px-3 py-2">
-              {data.items.map(row => {
-                const c = def.card(row, lookups)
-                return (
-                  <li key={row.id} className="relative border-linha not-first:border-t">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-areia/50">
-                      <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-t-full rounded-b font-bold ${['bg-barro', 'bg-verdete', 'bg-pessego'][row.id % 3]}`}>{c.title[0]?.toUpperCase()}</span>
-                      <button onClick={() => setDetail(row)} className="min-w-0 flex-[2_1_0] text-left after:absolute after:inset-0">
-                        <span className="block truncate font-semibold">{c.title}</span>
-                        <span className="block truncate text-[15px] text-cinza">{c.subtitle}</span>
-                      </button>
-                      {c.meta.map(([label, value]) => <span key={label} className="min-w-0 flex-1 truncate text-[15px] max-lg:hidden"><span className="sr-only">{label}: </span>{value}</span>)}
-                      <span className="z-10 flex">{acoes(row, c.title)}</span>
-                    </div>
-                  </li>
-                )
-              })}
+            <ul className="painel overflow-hidden">
+              {linhas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA).map(l => (
+                <li key={l.row.id} className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-4 py-3 first:border-t-0 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
+                  <button onClick={() => abrir(l.row)} className="min-w-0 text-left after:absolute after:inset-0">
+                    <span className="block truncate font-semibold">{l.titulo}</span>
+                    <span className="block truncate text-[14px] text-cinza">{l.sub}</span>
+                  </button>
+                  <span className="truncate text-cinza max-md:hidden">{l.meio}</span>
+                  {page === 'Clientes' ? (
+                    <span className="z-10 justify-self-end md:col-span-2">
+                      {l.row.phone && <a href={linkWhatsApp(l.row.phone)} target="_blank" rel="noreferrer" className="botao botao-linha" aria-label={`Abrir WhatsApp de ${l.titulo}`}><MessageCircle className="size-4.5" /><span className="max-md:hidden">WhatsApp</span></a>}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-right font-medium tabular-nums">{l.valor}</span>
+                      <span className="max-md:col-span-2">{l.selo}</span>
+                    </>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
-          <Pager data={data} onPage={setPageNum} />
+          {page !== 'Serviços' && (
+            <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
+              <Pager total={linhas.length} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
+              {(page === 'Imóveis' || page === 'Clientes') && <ExcelBar onImported={onChanged} />}
+            </div>
+          )}
         </>
       )}
 
-      {form && (
-        <FormModal
-          def={def}
-          row={form.row}
-          lookups={lookups}
-          onClose={() => setForm(null)}
-          onSaved={() => {
-            setForm(null)
-            setDetail(null)
-            setReload(r => r + 1)
-            onChanged()
-          }}
-        />
-      )}
+      {form && data && <FormModal page={page} row={form.row} lookups={data} onClose={() => setForm(null)} onSaved={() => { setForm(null); setAberto(null); onChanged() }} />}
 
-      {detail && (
-        <Modal
-          title={page === 'Imóveis' ? enderecoCurto(detail.address) : page === 'Contratos' ? enderecoCurto(propLabel(lookups, detail.property_id)) : def.card(detail, lookups).title}
-          topo={page === 'Imóveis' && <div className="escuro bg-petroleo"><div className="flex h-[200px] items-end justify-center"><Fachada casa={detail as { id: number; kind: string }} className="acesa" style={{ '--t': '23s', '--d': '4s' } as React.CSSProperties} /></div><div className="calcada h-8 border-t-4 border-tinta" /></div>}
-          onClose={() => setDetail(null)}
-        >
+      {detail && data && !form && (
+        <Modal title={page === 'Contratos' ? enderecoCurto(propLabel(data, detail.property_id)) : detail.name} onClose={() => setAberto(null)}>
           <dl className="grid gap-x-6 px-6 pb-3 sm:grid-cols-2">
-            {[...def.details(detail, lookups), ...describeExtras(detail.extra_data, def.extras, def.toForm(detail))].map(([label, value]) => (
+            {[...def.details(detail, data), ...describeExtras(detail.extra_data, def.extras, def.toForm(detail))].map(([label, value]) => (
               <div key={label} className="border-t border-linha py-3">
                 <dt className="text-[14px] text-cinza">{label}</dt>
                 <dd className="break-words font-semibold">{value}</dd>
@@ -983,9 +898,9 @@ export function ResourcePage({ page, data: tudo, initialStatus = '', openId, onC
             ))}
           </dl>
           <RecordNotes type={def.path} id={detail.id} />
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-cal px-6 py-4">
-            <button onClick={() => setDetail(null)} className="botao botao-leve">Fechar</button>
-            <button onClick={() => { setForm({ row: detail }); setDetail(null) }} className="botao botao-barro">Editar</button>
+          <div className="sticky bottom-0 flex gap-2 border-t border-linha bg-white px-6 py-3">
+            <button onClick={() => remove(detail)} className="botao botao-leve -ml-3 mr-auto text-telha"><Trash2 className="size-4.5" />Excluir</button>
+            <button onClick={() => setForm({ row: detail })} className="botao botao-principal">Editar</button>
           </div>
         </Modal>
       )}

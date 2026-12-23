@@ -28,16 +28,12 @@ export function Fachada({ casa, escala = 1, className = '', style }: { casa: Cas
   return <svg width={f.w * escala} height={f.h * escala} className={`block max-w-full ${className}`} style={style} aria-hidden="true"><use href={`/desenhos.svg#casa-${f.i}`} /></svg>
 }
 
-export function Passaro({ size = 52, className = '', style }: { size?: number; className?: string; style?: CSSProperties }) {
-  return <svg width={size} height={(size * 37) / 52} className={`passaro block ${className}`} style={style} aria-hidden="true"><use href="/desenhos.svg#joao" /></svg>
-}
-
 export function Simbolo({ className = 'size-9' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <path d="M5 57V34a27 27 0 0 1 54 0v23z" fill="#FBF1DE" />
+      <path d="M5 57V34a27 27 0 0 1 54 0v23z" fill="#0C4350" />
       <path d="M27 57V37a11 11 0 0 1 22 0v20z" fill="#FF6B3D" />
-      <path d="M35 57c-2-9 0-16 6-19 3 5 3 12 3 19z" fill="#0C4350" />
+      <path d="M35 57c-2-9 0-16 6-19 3 5 3 12 3 19z" fill="#FBF1DE" />
     </svg>
   )
 }
@@ -49,36 +45,31 @@ export function Emblema({ claro, className = 'size-16' }: { claro?: boolean; cla
 }
 
 export function Logo() {
-  return <span className="serifa flex items-center gap-2 text-[34px] text-cal"><Emblema className="size-[62px]" />Nidaris</span>
+  return <span className="serifa flex items-center gap-2.5 text-[27px] text-petroleo"><Simbolo className="size-7" />Nidaris</span>
 }
 
-// Só para espaços muito pequenos, como a barra do celular.
-export function LogoPequena() {
-  return <span className="serifa flex items-center gap-2.5 text-[32px] text-cal"><Simbolo />Nidaris</span>
-}
+export type Tom = 'ok' | 'atraso' | 'aviso' | 'neutro'
+const TOM: Record<Tom, string> = { ok: 'text-certo', atraso: 'text-telha', aviso: 'text-aviso', neutro: 'text-cinza' }
 
-export type Tom = 'ok' | 'vence' | 'pend' | 'vago'
-const TOM: Record<Tom, string> = {
-  ok: 'border-transparent bg-verdete',
-  vence: 'border-transparent bg-barro',
-  pend: 'border-transparent bg-pessego',
-  vago: 'border-cinza',
-}
-
+// Situação: sempre ponto colorido junto do texto.
 export function Selo({ tom, children }: { tom: Tom; children: React.ReactNode }) {
-  return <span className={`inline-block whitespace-nowrap rounded-md border px-2.5 py-1 text-[13px] font-semibold leading-tight text-tinta ${TOM[tom]}`}>{children}</span>
+  return <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-semibold ${TOM[tom]}`}><i className="size-2 shrink-0 rounded-full bg-current" />{children}</span>
 }
 
 export function Titulo({ children, sub, acao }: { children: React.ReactNode; sub?: string; acao?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div>
-        <h1 className="serifa text-[44px] sm:text-[52px]">{children}</h1>
-        {sub && <p className="mt-1.5 text-cinza">{sub}</p>}
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">{children}</h1>
+        {sub && <p className="mt-0.5 text-cinza">{sub}</p>}
       </div>
       {acao}
     </div>
   )
+}
+
+export function Carregando() {
+  return <div className="painel h-72 animate-pulse" role="status"><span className="sr-only">Carregando</span></div>
 }
 
 export function Erro({ children }: { children: React.ReactNode }) {

@@ -3,7 +3,7 @@
 @font-face { font-family: 'DM Sans'; src: url(/fonts/dm-sans.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: 'Instrument Serif'; src: url(/fonts/instrument-serif.woff2) format('woff2'); font-display: swap; }
 
-/* Mesmas cores da landing (landing/app/globals.css). */
+/* As cores da marca são as da landing. No painel, o fundo é neutro e a cor só marca ação ou situação. */
 @theme {
   --color-petroleo: #0c4350;
   --color-barro: #ff6b3d;
@@ -14,8 +14,13 @@
   --color-telha: #b93f22;
   --color-tinta: #0a2a33;
   --color-azul: #127084;
-  --color-linha: #dcc297;
-  --color-cinza: #465659;
+  --color-papel: #f7f5f0;
+  --color-suave: #ece9e1;
+  --color-linha: #e3e0d8;
+  --color-borda: #c9c5ba;
+  --color-cinza: #55656a;
+  --color-certo: #1f6f63;
+  --color-aviso: #8a5a00;
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-serifa: 'Instrument Serif', Georgia, serif;
   --ease-sai: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -23,12 +28,12 @@
 
 @layer base {
   :root { color-scheme: light; accent-color: var(--color-petroleo); }
-  html { -webkit-text-size-adjust: 100%; scrollbar-color: #b79f74 transparent; }
-  body { min-width: 320px; background: var(--color-areia); color: var(--color-tinta); font: 400 16px/1.5 var(--font-sans); }
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: #bdb9ae transparent; }
+  body { min-width: 320px; background: var(--color-papel); color: var(--color-tinta); font: 400 15px/1.45 var(--font-sans); }
   button, select, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   h1, h2, h3 { text-wrap: balance; }
-  :focus-visible { outline: 3px solid var(--color-petroleo); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--color-petroleo); outline-offset: 2px; border-radius: 6px; }
   .escuro :focus-visible { outline-color: var(--color-pessego); }
   ::selection { background: var(--color-petroleo); color: var(--color-cal); }
   ::placeholder { color: #6b6a5c; opacity: 1; }
@@ -36,19 +41,26 @@
 
 @layer components {
   .serifa { font-family: var(--font-serifa); font-weight: 400; letter-spacing: -0.02em; line-height: 1.05; }
-  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 8px; font-size: 15px; font-weight: 700; white-space: nowrap; transition: background .2s, transform .2s; }
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; transition: background .2s, transform .2s; }
   .botao:active { transform: translateY(1px); }
   .botao:disabled { opacity: .55; }
   .botao-barro { background: var(--color-barro); color: var(--color-tinta); }
   .botao-barro:hover:not(:disabled) { background: #ff8259; }
-  .botao-linha { border: 1.5px solid var(--color-tinta); font-weight: 600; }
-  .botao-linha:hover:not(:disabled) { background: var(--color-tinta); color: var(--color-cal); }
-  .botao-leve { font-weight: 600; }
+  .botao-principal { background: var(--color-petroleo); color: #fff; }
+  .botao-principal:hover:not(:disabled) { background: #09343f; }
+  .botao-linha { border: 1px solid var(--color-borda); background: #fff; }
+  .botao-linha:hover:not(:disabled) { border-color: var(--color-tinta); }
   .botao-leve:hover:not(:disabled) { background: #0a2a3314; }
-  .campo { width: 100%; min-height: 46px; padding: 0 14px; border: 1.5px solid #a08c66; border-radius: 8px; background: #fffaf0; color: var(--color-tinta); font-size: 16px; transition: border-color .2s; }
+  .campo { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid #8d9290; border-radius: 8px; background: #fff; color: var(--color-tinta); font-size: 16px; transition: border-color .2s; }
   .campo:hover { border-color: var(--color-cinza); }
   .campo:focus { outline: 3px solid #0c435040; outline-offset: 0; border-color: var(--color-petroleo); }
-  .painel { background: var(--color-cal); border-radius: 14px; }
+  .painel { border: 1px solid var(--color-linha); border-radius: 12px; background: #fff; }
+  .aba { min-height: 36px; padding: 0 11px; border-radius: 7px; color: var(--color-cinza); font-size: 14px; white-space: nowrap; }
+  .aba:hover { color: var(--color-tinta); }
+  .aba[aria-pressed='true'] { background: var(--color-suave); color: var(--color-tinta); font-weight: 600; }
+  .linha { border-top: 1px solid var(--color-linha); transition: background .15s; }
+  .linha:hover { background: #fbfaf7; }
+  @media (max-width: 767px) { .botao, .aba { min-height: 44px; } }
   .icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: var(--color-cinza); transition: background .2s, color .2s; }
   .icone:hover { background: #0a2a3314; color: var(--color-tinta); }
   .icone:disabled { opacity: .35; }
@@ -59,18 +71,14 @@
 /* Calçada de azulejo, a mesma da landing. */
 .calcada { background: var(--color-telha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath fill='%23FF6B3D' fill-rule='evenodd' d='M0 0H44V44H0ZM22 4.400Q39.600 4.400 39.600 22Q39.600 39.600 22 39.600Q4.400 39.600 4.400 22Q4.400 4.400 22 4.400Z'/%3E%3Cpath fill='%23FF6B3D' d='M22 4.400Q23.800 20.200 39.600 22Q23.800 23.800 22 39.600Q20.200 23.800 4.400 22Q20.200 20.200 22 4.400Z'/%3E%3C/svg%3E") 0 0 / 32px 32px; }
 
-/* Rua: janelas acesas nas casas alugadas; cada casa pisca no seu tempo. */
+/* Rua da tela de entrada: cada janela pisca no seu tempo. */
 .acesa { --janela: #ffd9a3; animation: janela var(--t) steps(1) var(--d) infinite; }
 @keyframes janela { 0%, 100% { --janela: #ffd9a3; } 91% { --janela: #0a2a33; } 95% { --janela: #ffd9a3; } }
-.tijolo { animation: assenta .5s var(--ease-sai) calc(var(--i) * 28ms) backwards; }
-@keyframes assenta { from { opacity: 0; transform: translateY(10px); } }
-.passaro { transform-origin: 50% 100%; animation: espia 11s ease-in-out 2s infinite; }
-@keyframes espia { 0%, 38%, 46%, 71%, 74%, 100% { transform: none; } 41%, 43% { transform: rotate(-9deg); } 72.500% { transform: translateY(-5px); } }
 
 dialog { margin: auto; padding: 0; border: 0; color: inherit; }
 dialog::backdrop { background: #0a2a33b3; }
-dialog[open] { animation: abre .25s var(--ease-sai); }
-@keyframes abre { from { opacity: 0; transform: translateY(14px); } }
+dialog[open] { animation: abre .2s var(--ease-sai); }
+@keyframes abre { from { opacity: 0; transform: translateY(8px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }

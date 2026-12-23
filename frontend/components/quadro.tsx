@@ -8,16 +8,17 @@ import { brl } from '@/lib/format'
 
 type Status = Service['status']
 const STATUS: { value: Status; label: string; cor: string }[] = [
-  { value: 'pending', label: 'Pendente', cor: 'border-barro' },
-  { value: 'in_progress', label: 'Em andamento', cor: 'border-pessego' },
-  { value: 'completed', label: 'Concluído', cor: 'border-verdete' },
-  { value: 'cancelled', label: 'Cancelado', cor: 'border-cinza' },
+  { value: 'pending', label: 'Pendente', cor: 'bg-aviso' },
+  { value: 'in_progress', label: 'Em andamento', cor: 'bg-petroleo' },
+  { value: 'completed', label: 'Concluído', cor: 'bg-certo' },
+  { value: 'cancelled', label: 'Cancelado', cor: 'bg-cinza' },
 ]
 const POR_VEZ = 8
 
 // Serviços em colunas: arraste o cartão ou troque o status na lista dentro dele (funciona no toque e no teclado).
-export function Quadro({ data, onOpen, acoes, onChanged }: { data: AppData; onOpen: (s: Service) => void; acoes: (s: Service) => React.ReactNode; onChanged: () => void }) {
+export function Quadro({ data, onOpen, onChanged }: { data: AppData; onOpen: (s: Service) => void; onChanged: () => void }) {
   const [movidos, setMovidos] = useState<Record<number, Status>>({}) // mostra a mudança na hora, antes de a API responder
+  const [aba, setAba] = useState<Status>('pending') // no celular, uma situação por vez
   const [alvo, setAlvo] = useState<Status | null>(null)
   const [visiveis, setVisiveis] = useState<Partial<Record<Status, number>>>({})
   const [error, setError] = useState<string | null>(null)
@@ -44,10 +45,13 @@ export function Quadro({ data, onOpen, acoes, onChanged }: { data: AppData; onOp
   return (
     <>
       {error && <Erro>{error}</Erro>}
-      <div className="painel grid items-stretch gap-3 p-3 sm:p-4 md:auto-cols-fr md:grid-flow-col">
+      <div className="mb-3 flex gap-1 overflow-x-auto md:hidden" role="group" aria-label="Situação">
+        {STATUS.map(o => <button key={o.value} onClick={() => setAba(o.value)} aria-pressed={aba === o.value} className="aba">{o.label} {servicos.filter(s => s.status === o.value).length}</button>)}
+      </div>
+      <div className="grid items-start gap-4 md:auto-cols-fr md:grid-flow-col">
         {STATUS.map(({ value, label, cor }) => {
           const lista = servicos.filter(s => s.status === value)
-          if (value === 'cancelled' && lista.length === 0) return null
+          const escondida = value === 'cancelled' && lista.length === 0 ? 'md:hidden' : ''
           const limite = visiveis[value] ?? POR_VEZ
           return (
             <section
@@ -56,25 +60,24 @@ export function Quadro({ data, onOpen, acoes, onChanged }: { data: AppData; onOp
               onDragOver={e => { e.preventDefault(); setAlvo(value) }}
               onDragLeave={e => !e.currentTarget.contains(e.relatedTarget as Node) && setAlvo(null)}
               onDrop={e => { e.preventDefault(); setAlvo(null); const id = Number(e.dataTransfer.getData('text/plain')); if (id) mover(id, value) }}
-              className={`min-w-0 rounded-[10px] p-3 transition-colors md:min-h-80 ${alvo === value ? 'bg-verdete/35' : 'bg-tinta/5'}`}
+              className={`min-w-0 rounded-xl p-2.5 transition-colors md:min-h-80 ${aba === value ? '' : 'max-md:hidden'} ${escondida} ${alvo === value ? 'bg-verdete/25' : 'bg-suave/70'}`}
             >
-              <h2 className="flex justify-between px-1 pb-3 font-semibold">{label}<span className="font-normal tabular-nums text-cinza">{lista.length}</span></h2>
+              <h2 className="flex items-center gap-2 px-1.5 pb-2.5 text-[14px] font-semibold max-md:hidden"><i className={`size-2 rounded-full ${cor}`} />{label}<span className="ml-auto font-normal tabular-nums text-cinza">{lista.length}</span></h2>
               <ul className="grid gap-2.5">
                 {lista.slice(0, limite).map(s => (
-                  <li key={s.id} draggable onDragStart={e => { e.dataTransfer.setData('text/plain', String(s.id)); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setAlvo(null)} className={`relative cursor-grab rounded-lg border-t-4 bg-areia p-3.5 active:cursor-grabbing ${cor}`}>
+                  <li key={s.id} draggable onDragStart={e => { e.dataTransfer.setData('text/plain', String(s.id)); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setAlvo(null)} className="relative cursor-grab rounded-lg border border-linha bg-white p-3.5 active:cursor-grabbing">
                     <button onClick={() => onOpen(s)} className="block w-full text-left font-semibold leading-snug after:absolute after:inset-0 hover:underline hover:underline-offset-4">{s.name}</button>
                     <p className="mt-1 text-[15px] leading-snug text-cinza">{endereco(s.property_id)}</p>
-                    <p className="mt-2 font-semibold tabular-nums">{brl(s.value)}</p>
-                    <div className="relative z-10 mt-2 flex items-center justify-between gap-1">
+                                        <div className="relative z-10 mt-2 flex items-center justify-between gap-1">
                       <select value={s.status} onChange={e => mover(s.id, e.target.value as Status)} aria-label={`Status de ${s.name}`} className="-ml-1 min-h-10 min-w-0 cursor-pointer rounded-md bg-transparent px-1 text-[15px] hover:bg-tinta/10">
                         {STATUS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
-                      <span className="-mr-2 flex">{acoes(s)}</span>
+                      <span className="font-medium tabular-nums">{brl(s.value)}</span>
                     </div>
                   </li>
                 ))}
               </ul>
-              {lista.length === 0 && <p className="px-1 text-[15px] text-cinza">Nenhum serviço aqui.</p>}
+              {lista.length === 0 && <p className="px-1.5 py-2 text-[14px] text-cinza">Nenhum serviço aqui.</p>}
               {lista.length > limite && <button onClick={() => setVisiveis(v => ({ ...v, [value]: limite + POR_VEZ }))} className="botao botao-leve mt-2 w-full">Mostrar mais {Math.min(POR_VEZ, lista.length - limite)}</button>}
             </section>
           )

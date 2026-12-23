@@ -36,6 +36,12 @@ const TRANSLATIONS: Record<string, string> = {
   'Contract not found': 'Contrato não encontrado',
   'Service not found': 'Serviço não encontrado',
   'Note not found': 'Nota não encontrada',
+  'Payment not found': 'Pagamento não encontrado',
+  'Rent already received in this month': 'O aluguel deste mês já foi marcado como recebido.',
+  'Contract has no rent in this month': 'Este contrato não tem aluguel nesse mês.',
+  'paid_at cannot be in the future': 'A data do pagamento não pode ser no futuro.',
+  'Invalid or expired reset link': 'Este link já foi usado ou passou do prazo. Peça outro.',
+  'Password recovery is not available': 'A recuperação de senha por e-mail ainda não está ligada. Fale com o suporte.',
   'not exist this property id': 'Imóvel inválido',
   'not exist this client id': 'Cliente inválido',
   'Property has contracts or services linked to it': 'Este imóvel tem contratos ou serviços vinculados. Remova-os antes de excluir.',
@@ -156,6 +162,33 @@ export type Note = {
   entity_id: number
   content: string
   created_at: string
+}
+
+export type Payment = { id: number; contract_id: number; month: string; amount: number; paid_at: string }
+
+// Aluguel de um contrato em um mês, calculado pela API
+export type Rent = {
+  contract_id: number
+  property_id: number
+  address: string
+  client_name: string
+  client_phone: string | null
+  month: string
+  due_date: string
+  value: number
+  status: 'paid' | 'late' | 'open'
+  payment_id: number | null
+  paid_at: string | null
+}
+
+export type Dashboard = {
+  month: string
+  rents: Rent[]
+  previous_late: Rent[]
+  ending_contracts: { id: number; property_id: number; address: string; client_name: string; end_date: string }[]
+  pending_services: { id: number; name: string; address: string }[]
+  vacant_properties: { id: number; address: string }[]
+  counts: { properties: number; clients: number; contracts: number; services: number }
 }
 
 export type Contract = {

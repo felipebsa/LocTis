@@ -26,26 +26,28 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 |---|---|
 | `lib/api.ts` | único ponto que chama a API: token, mensagens de erro em português e tipos |
 | `lib/auth.tsx` | login, cadastro, saída e usuário atual |
-| `lib/dashboard.ts` | carrega os dados e calcula o resumo, a atividade e o financeiro |
+| `lib/dashboard.ts` | carrega as listas e calcula o relatório |
 | `lib/format.ts` | máscaras (CPF, CEP, telefone, R$) e datas |
 | `components/marca.tsx` | emblema, fachadas das casas e avisos |
-| `components/rua.tsx` | rua de casas da página inicial |
+| `components/inicio.tsx` | página inicial: aluguéis do mês e o que resolver |
+| `components/ficha-imovel.tsx` | tudo de um imóvel: contrato, aluguéis, serviços e notas |
+| `components/alugueis.tsx` | situação do aluguel, recebimento e mensagem de cobrança |
+| `components/modal.tsx` | janela usada em todo o painel |
 | `components/quadro.tsx` | serviços em colunas por situação |
-| `components/linha-do-tempo.tsx` | contratos na linha do tempo |
 | `components/resources.tsx` | imóveis, clientes, contratos, serviços e notas, a partir de uma configuração por recurso |
 | `components/management-pages.tsx` | relatórios e configurações |
-| `app/page.tsx` | navegação e página inicial |
+| `app/page.tsx` | navegação e janelas gerais |
 | `public/desenhos.svg` | desenhos usados nas páginas |
 
 Para adicionar um campo, crie a migração, o model e o schema no backend. Depois inclua o campo em `fields`, `toForm` e `toPayload` do recurso em `resources.tsx`.
 
 ## De onde saem os números
 
-A API guarda a data de criação e o valor dos registros, sem histórico de eventos nem de pagamentos.
-
-- Atividade recente e notificações usam as datas de criação. O navegador guarda quando o sino foi aberto pela última vez.
-- A receita do mês é a soma dos contratos que cobrem aquele mês, e as despesas são os serviços lançados nele, menos os cancelados. Receita recebida ainda não existe.
-- `lib/dashboard.ts` busca todos os registros, em páginas de 100, a cada troca de tela. Para milhares de registros, o ideal é criar rotas de resumo na API.
+- A página inicial usa só a rota `/dashboard`, que já devolve os aluguéis do mês, os atrasos e as pendências.
+- O aluguel de cada mês é calculado do contrato: valor, período e dia de vencimento. Sem dia preenchido, vale o dia em que o contrato começou. Só o pagamento é gravado.
+- Meses anteriores ao cadastro do contrato no sistema não contam como atraso.
+- Em Relatórios, a receita é o que foi marcado como recebido, e as despesas são os serviços lançados no mês, menos os cancelados.
+- As listas são carregadas inteiras, em páginas de 100, quando uma tela precisa delas e depois de cada mudança. Busca, filtro e paginação acontecem no navegador.
 
 ## Publicação
 
