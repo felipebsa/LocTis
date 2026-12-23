@@ -36,8 +36,6 @@ Main technologies:
 
 The dashboard and the landing page are two separate Next.js applications, and the dashboard reads all of its data from the API. The landing page and the sign-in screen use a street of Brazilian house facades. The dashboard keeps the brand colors on a neutral layout built around the rents of the month.
 
-I used **v0** and **Claude Code** to prototype the frontend.
-
 ---
 
 ## Goals
