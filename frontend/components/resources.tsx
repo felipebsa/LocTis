@@ -443,16 +443,16 @@ export function ExcelBar({ onImported }: { onImported: () => void }) {
     })
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-1">
-        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'nidaris-dados.xlsx'))} className="botao botao-leve px-3 max-md:hidden">
-          <ArrowDownToLine className="size-4.5" />Exportar Excel
+    <div className="mb-4">
+      <div className="grid grid-cols-3 gap-2 md:flex md:items-center">
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'nidaris-dados.xlsx'))} className="botao botao-linha gap-1.5 px-2 md:px-3">
+          <ArrowDownToLine className="size-4.5" /><span>Exportar<span className="max-md:sr-only"> Excel</span></span>
         </button>
-        <button disabled={busy} onClick={() => input.current?.click()} className="botao botao-leve px-3">
-          <ArrowUpFromLine className="size-4.5" />Importar Excel
+        <button disabled={busy} onClick={() => input.current?.click()} className="botao botao-linha gap-1.5 px-2 md:px-3">
+          <ArrowUpFromLine className="size-4.5" /><span>Importar<span className="max-md:sr-only"> Excel</span></span>
         </button>
-        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/template', 'nidaris-modelo-importacao.xlsx'))} className="botao botao-leve px-3">
-          <FileSpreadsheet className="size-4.5" />Baixar modelo
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/template', 'nidaris-modelo-importacao.xlsx'))} className="botao botao-linha gap-1.5 px-2 md:px-3">
+          <FileSpreadsheet className="size-4.5" /><span className="max-md:hidden">Baixar modelo</span><span className="md:hidden">Modelo</span>
         </button>
         {busy && <Loader2 className="size-4 animate-spin" />}
         <input ref={input} type="file" accept=".xlsx" hidden onChange={e => { onFile(e.target.files?.[0]); e.target.value = '' }} />
@@ -833,6 +833,7 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
   return (
     <>
       <Titulo sub={def.subtitle} acao={<span className="max-lg:hidden">{novo}</span>}>{def.title}</Titulo>
+      {page === 'Clientes' && data && <ExcelBar onImported={onChanged} />}
       {error && <Erro>{error}</Erro>}
 
       {!data ? (
@@ -840,7 +841,6 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
       ) : registros.length === 0 ? (
         <>
           <EmptyState title={`Nenhum registro em ${def.title.toLowerCase()} ainda`} action={novo} />
-          {page === 'Clientes' && <div className="mt-4"><ExcelBar onImported={onChanged} /></div>}
         </>
       ) : (
         <>
@@ -886,7 +886,6 @@ export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<
           {page !== 'Serviços' && (
             <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
               <Pager total={linhas.length} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
-              {page === 'Clientes' && <ExcelBar onImported={onChanged} />}
             </div>
           )}
         </>

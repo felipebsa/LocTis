@@ -377,7 +377,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-The project currently has **183 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **184 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 

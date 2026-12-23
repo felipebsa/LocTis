@@ -53,7 +53,7 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
   const formulario = form && data && <FormModal page="Imóveis" row={null} preset={form} lookups={data} onClose={() => setForm(null)} onSaved={() => { setForm(null); onChanged() }} />
 
   if (!data) return <>{titulo}<Carregando /></>
-  if (data.properties.length === 0) return <>{titulo}<EmptyState title="Nenhum imóvel ainda" action={novo} /><div className="mt-4"><ExcelBar onImported={onChanged} /></div>{formulario}</>
+  if (data.properties.length === 0) return <>{titulo}<ExcelBar onImported={onChanged} /><EmptyState title="Nenhum imóvel ainda" action={novo} />{formulario}</>
 
   const avulsos = data.properties.filter(p => !p.condominium)
   const condominio = condominios.find(c => c.chave === aberto)
@@ -90,6 +90,7 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
   return (
     <>
       {titulo}
+      <ExcelBar onImported={onChanged} />
       <div className="mb-3 flex gap-1 overflow-x-auto border-b border-linha pb-2" role="group" aria-label="Categoria">
         {abas.map(a => <button key={a.value} onClick={() => ir(a.value)} aria-pressed={categoria === a.value} className="aba">{a.label} <span className="tabular-nums text-cinza">{a.n}</span></button>)}
       </div>
@@ -165,7 +166,6 @@ export function ImoveisPage({ data, onChanged, onImovel }: { data: AppData | nul
 
       <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
         <Pager total={total} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
-        <ExcelBar onImported={onChanged} />
       </div>
       {formulario}
     </>

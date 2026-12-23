@@ -161,3 +161,13 @@ def test_condominium_column_with_money_is_the_fee(auth_headers):
     upload(make_xlsx({"Imóveis": [["Endereço", "Condomínio"], ["Rua B, 20", "R$ 450,00"]]}), auth_headers)
     [prop] = client.get("/property/get/all", headers=auth_headers).json()["items"]
     assert (prop["condominium"], prop["extra_data"]) == (None, {"condominio": 450})
+
+
+def test_exported_file_with_contracts_and_services_can_be_imported_back(auth_headers, created_property, created_client):
+    ids = {"property_id": created_property["id"], "status": "pending", "value": 100}
+    contract = {**ids, "client_id": created_client["id"], "start_date": "2026-01-01T00:00:00", "end_date": "2027-01-01T00:00:00", "extra_data": None}
+    assert client.post("/contract/register", json=contract, headers=auth_headers).status_code == 201
+    assert client.post("/service/register", json={**ids, "name": "Pintura", "description": "Sala"}, headers=auth_headers).status_code == 201
+
+    exported = client.get("/excel/export", headers=auth_headers).content
+    assert upload(exported, auth_headers).json() == {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 2, "erros": []}

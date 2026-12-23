@@ -51,6 +51,8 @@ SERVICE_STATUS_LABEL = {
 
 CLIENT_HEADERS = ["Nome", "CPF/CNPJ", "E-mail", "Telefone"]
 PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status", "Condomínio", "Unidade", "Bloco"]
+CONTRACT_HEADERS = ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "Início", "Término", "Status"]
+SERVICE_HEADERS = ["Imóvel", "Nome", "Descrição", "Valor", "Status"]
 
 
 def _add_sheet(wb: Workbook, title: str, headers: list[str], rows: list[list]):
@@ -95,11 +97,11 @@ def export_xlsx(db: Session = Depends(get_db), cl=Depends(get_current_user)):
                  (p.extra_data or {}).get("numero"), (p.extra_data or {}).get("bloco")] for p in props])
     _add_sheet(wb, "Clientes", CLIENT_HEADERS,
                [[c.name, c.cpf, c.email, c.phone] for c in clients])
-    _add_sheet(wb, "Contratos", ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "Início", "Término", "Status"],
+    _add_sheet(wb, "Contratos", CONTRACT_HEADERS,
                [[prop_by_id.get(c.property_id), client_by_id[c.client_id].name if c.client_id in client_by_id else None,
                  client_by_id[c.client_id].cpf if c.client_id in client_by_id else None,
                  c.value, c.start_date.date(), c.end_date.date(), CONTRACT_STATUS_LABEL[c.status]] for c in contracts])
-    _add_sheet(wb, "Serviços", ["Imóvel", "Nome", "Descrição", "Valor", "Status"],
+    _add_sheet(wb, "Serviços", SERVICE_HEADERS,
                [[prop_by_id.get(s.property_id), s.name, s.description, s.value, SERVICE_STATUS_LABEL[s.status]] for s in services])
     return _xlsx_response(wb, "nidaris-dados.xlsx")
 
@@ -208,6 +210,9 @@ COLUMNS = {
 def _find_header(ws):
     """Procura a linha de cabeçalho nas 10 primeiras linhas. Retorna (linha, {campo: índice da coluna})."""
     for line, row in enumerate(ws.iter_rows(min_row=1, max_row=10, values_only=True), start=1):
+        # abas do arquivo exportado que não têm cadastro novo de cliente nem de imóvel
+        if [_text(cell) for cell in row or () if cell is not None] in (CONTRACT_HEADERS, SERVICE_HEADERS):
+            return None, {}
         cols = {}
         for idx, cell in enumerate(row or ()):
             k = _key(cell)
