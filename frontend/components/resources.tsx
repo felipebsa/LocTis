@@ -1,8 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Archive, ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, Eye, FilePenLine, FileSpreadsheet, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
-import { api, downloadFile, importSpreadsheet, type ImportResult, type Note, type NoteEntityType, type Page } from '@/lib/api'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, FilePenLine, FileSpreadsheet, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
+import { LinhaDoTempo } from '@/components/linha-do-tempo'
+import { Emblema, Erro, Fachada, Selo, Titulo, type Tom } from '@/components/marca'
+import { Quadro } from '@/components/quadro'
+import { api, downloadFile, importSpreadsheet, type Contract, type ImportResult, type Note, type NoteEntityType, type Page } from '@/lib/api'
 import {
   brl,
   fmtDateTime,
@@ -16,6 +19,7 @@ import {
   onlyDigits,
   parseMoney,
 } from '@/lib/format'
+import { diasAte, enderecoCurto, vigenteDe, type AppData } from '@/lib/dashboard'
 
 // ======================================================================
 // Tipos e helpers
@@ -237,7 +241,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
   Imóveis: {
     path: 'property',
     title: 'Imóveis',
-    subtitle: 'Gerencie os imóveis cadastrados no seu portfólio.',
+    subtitle: 'Todas as casas da sua rua.',
     newLabel: 'Novo imóvel',
     statusOptions: PROPERTY_STATUS,
     searchParam: 'address',
@@ -278,7 +282,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
   Clientes: {
     path: 'client',
     title: 'Clientes',
-    subtitle: 'Acompanhe seus clientes e contatos.',
+    subtitle: 'Quem aluga de você e como falar com cada um.',
     newLabel: 'Novo cliente',
     searchParam: 'name',
     searchPlaceholder: 'Buscar por nome...',
@@ -310,7 +314,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
   Contratos: {
     path: 'contract',
     title: 'Contratos',
-    subtitle: 'Controle contratos, vencimentos e valores.',
+    subtitle: 'Quando cada um começa, quando acaba e quanto vale.',
     newLabel: 'Novo contrato',
     statusOptions: CONTRACT_STATUS,
     fields: [
@@ -367,7 +371,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
   Serviços: {
     path: 'service',
     title: 'Serviços',
-    subtitle: 'Organize manutenções e solicitações dos seus imóveis.',
+    subtitle: 'Consertos e manutenções dos seus imóveis.',
     newLabel: 'Novo serviço',
     statusOptions: SERVICE_STATUS,
     fields: [
@@ -402,36 +406,11 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
 // ======================================================================
 // Peças visuais pequenas
 // ======================================================================
-const inputClass =
-  'h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none focus:border-[#d4a72c] focus:ring-2 focus:ring-[#d4a72c]/10'
-
-function Heading({ title, subtitle, action, onAction }: { title: string; subtitle: string; action?: string; onAction?: () => void }) {
-  return (
-    <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-      <div>
-        <div className="mb-2 flex items-center gap-2 text-xs text-slate-600">LocTis <span>/</span> {title}</div>
-        <h1 className="font-serif text-3xl tracking-tight text-white sm:text-[34px]">{title}</h1>
-        <p className="mt-2 text-sm text-slate-500">{subtitle}</p>
-      </div>
-      {action && (
-        <button onClick={onAction} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#5146d8] px-4 text-xs font-semibold text-white shadow-lg shadow-[#5146d8]/30 transition hover:bg-[#635bff]">
-          <Plus className="size-4" />
-          {action}
-        </button>
-      )}
-    </div>
-  )
+const TOM: Record<string, Tom> = {
+  Ativo: 'ok', Alugado: 'ok', Concluído: 'ok', Pendente: 'pend', 'Em andamento': 'pend', 'Em manutenção': 'pend', Vencido: 'vence',
 }
-
 function Badge({ label }: { label: string }) {
-  const good = ['Ativo', 'Alugado', 'Concluído'].includes(label)
-  const warn = ['Pendente', 'Em manutenção', 'Vencido'].includes(label)
-  const tone = good
-    ? 'border-teal-400/20 bg-teal-400/10 text-teal-300'
-    : warn
-      ? 'border-[#d4a72c]/20 bg-[#d4a72c]/10 text-[#e5be55]'
-      : 'border-[#635bff]/20 bg-[#635bff]/10 text-[#bdb8ff]'
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-medium ${tone}`}>{label}</span>
+  return <Selo tom={TOM[label] ?? 'vago'}>{label}</Selo>
 }
 
 // Exportar / importar planilha Excel (Imóveis e Clientes)
@@ -462,28 +441,27 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
       if (res.clientes_criados || res.imoveis_criados) onImported()
     })
 
-  const btn = 'flex h-9 items-center gap-2 rounded-lg border border-[#d4a72c]/30 px-3 text-xs text-[#e5be55] hover:bg-[#d4a72c]/10 disabled:opacity-40'
   return (
-    <div className="mb-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'loctis-dados.xlsx'))} className={btn}>
-          <ArrowDownToLine className="size-3.5" />Exportar Excel
+    <div>
+      <div className="flex flex-wrap items-center gap-1">
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/export', 'nidaris-dados.xlsx'))} className="botao botao-leve px-3">
+          <ArrowDownToLine className="size-4.5" />Exportar Excel
         </button>
-        <button disabled={busy} onClick={() => input.current?.click()} className={btn}>
-          <ArrowUpFromLine className="size-3.5" />Importar Excel
+        <button disabled={busy} onClick={() => input.current?.click()} className="botao botao-leve px-3">
+          <ArrowUpFromLine className="size-4.5" />Importar Excel
         </button>
-        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/template', 'loctis-modelo-importacao.xlsx'))} className="flex h-9 items-center gap-2 px-2 text-xs text-slate-500 hover:text-slate-300 disabled:opacity-40">
-          <FileSpreadsheet className="size-3.5" />Baixar modelo
+        <button disabled={busy} onClick={() => run(() => downloadFile('/excel/template', 'nidaris-modelo-importacao.xlsx'))} className="botao botao-leve px-3">
+          <FileSpreadsheet className="size-4.5" />Baixar modelo
         </button>
-        {busy && <Loader2 className="size-4 animate-spin text-slate-500" />}
+        {busy && <Loader2 className="size-4 animate-spin" />}
         <input ref={input} type="file" accept=".xlsx" hidden onChange={e => { onFile(e.target.files?.[0]); e.target.value = '' }} />
       </div>
-      {error && <p role="alert" className="mt-3 text-xs text-[#e29aa1]">{error}</p>}
+      {error && <div className="mt-3"><Erro>{error}</Erro></div>}
       {result && (
-        <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#0b0e22] px-4 py-3 text-xs text-slate-300">
+        <div className="painel mt-3 px-4 py-3 text-[15px]">
           <p>Importação concluída: {result.clientes_criados} cliente(s) e {result.imoveis_criados} imóvel(is) criados{result.ignorados ? `, ${result.ignorados} já existiam` : ''}{result.erros.length ? `, ${result.erros.length} linha(s) com erro:` : '.'}</p>
           {result.erros.length > 0 && (
-            <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-[#e29aa1]">
+            <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-telha">
               {result.erros.map(e => <li key={`${e.aba}-${e.linha}`}>{e.aba}, linha {e.linha}: {e.erro}</li>)}
             </ul>
           )}
@@ -493,59 +471,56 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
   )
 }
 
-function ErrorBanner({ message }: { message: string }) {
+function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <p role="alert" className="mb-4 rounded-lg border border-[#bd6870]/30 bg-[#bd6870]/10 px-4 py-3 text-xs text-[#e29aa1]">
-      {message}
-    </p>
-  )
-}
-
-function EmptyState({ title }: { title: string }) {
-  return (
-    <div className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.015] text-center">
-      <Archive className="size-6 text-slate-600" />
-      <p className="text-sm text-slate-300">{title}</p>
+    <div className="painel grid min-h-64 place-content-center justify-items-center gap-4 px-6 text-center">
+      <Emblema claro className="size-28" />
+      <p className="serifa text-[28px]">{title}</p>
+      {action}
     </div>
   )
 }
 
-function Spinner() {
-  return (
-    <div className="flex min-h-44 items-center justify-center">
-      <Loader2 className="size-5 animate-spin text-slate-500" />
-    </div>
-  )
+function Carregando() {
+  return <div className="painel h-72 animate-pulse" role="status"><span className="sr-only">Carregando</span></div>
 }
 
 function Pager({ data, onPage }: { data: Page<unknown>; onPage: (n: number) => void }) {
   return (
-    <div className="mt-6 flex items-center justify-between text-xs text-slate-500">
+    <div className="mt-4 flex min-h-11 items-center justify-between text-[15px]">
       <span>{data.total} {data.total === 1 ? 'registro' : 'registros'}</span>
-      <div className="flex items-center gap-3">
-        <button disabled={data.page_atual <= 1} onClick={() => onPage(data.page_atual - 1)} className="rounded-lg border border-white/10 p-2 hover:bg-white/5 disabled:opacity-30" aria-label="Página anterior">
-          <ChevronLeft className="size-4" />
-        </button>
-        <span>Página {data.page_atual} de {data.page_max}</span>
-        <button disabled={data.page_atual >= data.page_max} onClick={() => onPage(data.page_atual + 1)} className="rounded-lg border border-white/10 p-2 hover:bg-white/5 disabled:opacity-30" aria-label="Próxima página">
-          <ChevronRight className="size-4" />
-        </button>
-      </div>
+      {data.page_max > 1 && (
+        <div className="flex items-center gap-2">
+          <button disabled={data.page_atual <= 1} onClick={() => onPage(data.page_atual - 1)} className="icone" aria-label="Página anterior"><ChevronLeft className="size-5" /></button>
+          <span>Página {data.page_atual} de {data.page_max}</span>
+          <button disabled={data.page_atual >= data.page_max} onClick={() => onPage(data.page_atual + 1)} className="icone" aria-label="Próxima página"><ChevronRight className="size-5" /></button>
+        </div>
+      )}
     </div>
   )
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+// <dialog> nativo: prende o foco, fecha no Esc e devolve o foco a quem abriu.
+function Modal({ title, topo, onClose, children }: { title: string; topo?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) {
+      d.showModal()
+      // formulário: foco no primeiro campo; detalhes: na própria janela
+      ;(d.querySelector<HTMLElement>('form input, form select') ?? d).focus()
+    }
+    return () => d?.close()
+  }, [])
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 pt-24 backdrop-blur-md" role="presentation" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()} className="my-auto w-full max-w-xl rounded-2xl border border-white/10 bg-[#0b0e22] shadow-[0_24px_90px_rgba(0,0,0,.55)]">
-        <div className="flex items-start justify-between border-b border-white/[0.07] px-6 py-5">
-          <h2 className="text-lg font-medium text-white">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white" aria-label="Fechar"><X className="size-4" /></button>
-        </div>
-        {children}
+    <dialog ref={ref} tabIndex={-1} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onPointerDown={e => e.target === e.currentTarget && onClose()} className="max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl bg-cal outline-none">
+      {topo}
+      <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
+        <h2 className="serifa text-[34px]">{title}</h2>
+        <button onClick={onClose} className="icone -mr-2" aria-label="Fechar"><X className="size-5" /></button>
       </div>
-    </div>
+      {children}
+    </dialog>
   )
 }
 
@@ -572,6 +547,8 @@ function useLookups(): Lookups {
 // ======================================================================
 // Notas
 // ======================================================================
+const COR_NOTA: Record<NoteEntityType, string> = { property: 'bg-pessego', client: 'bg-verdete', contract: 'bg-cal', service: 'bg-linha' }
+
 function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () => void; showEntity?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(note.content)
@@ -599,26 +576,27 @@ function NoteItem({ note, onChanged, showEntity }: { note: Note; onChanged: () =
   }
 
   return (
-    <article className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
-      {showEntity && <p className="mb-2 text-[10px] text-[#d4a72c]">{ENTITY_LABEL[note.entity_type]} #{note.entity_id}</p>}
-      {editing ? (
-        <textarea value={draft} onChange={e => setDraft(e.target.value)} className="min-h-20 w-full rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-white outline-none focus:border-[#d4a72c]" />
-      ) : (
-        <p className="whitespace-pre-wrap text-xs leading-5 text-slate-300">{note.content}</p>
-      )}
-      {error && <p className="mt-2 text-[11px] text-[#e29aa1]">{error}</p>}
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-[10px] text-slate-600">{fmtDateTime(note.created_at)}</span>
-        <div className="flex gap-1">
+    <article className={`flex flex-col justify-between rounded-[4px_4px_22px_4px] p-5 ${showEntity ? COR_NOTA[note.entity_type] : 'bg-areia'}`}>
+      <div>
+        {editing ? (
+          <textarea value={draft} onChange={e => setDraft(e.target.value)} className="campo min-h-24 py-2.5" aria-label="Texto da nota" />
+        ) : (
+          <p className={`whitespace-pre-wrap ${showEntity ? 'text-[18px] leading-snug' : ''}`}>{note.content}</p>
+        )}
+        {error && <div className="mt-2"><Erro>{error}</Erro></div>}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-[14px]">{showEntity && `${ENTITY_LABEL[note.entity_type]} #${note.entity_id}, `}{fmtDateTime(note.created_at)}</span>
+        <div className="-mr-2 flex">
           {editing ? (
             <>
-              <button onClick={() => { setEditing(false); setDraft(note.content) }} className="rounded-md px-2 py-1 text-[11px] text-slate-500 hover:bg-white/5">Cancelar</button>
-              <button onClick={save} className="rounded-md px-2 py-1 text-[11px] text-[#8d87ff] hover:bg-white/5">Salvar</button>
+              <button onClick={() => { setEditing(false); setDraft(note.content) }} className="botao botao-leve px-3">Cancelar</button>
+              <button onClick={save} className="botao botao-leve px-3">Salvar</button>
             </>
           ) : (
             <>
-              <button onClick={() => setEditing(true)} className="p-1.5 text-slate-500 hover:text-[#635bff]" aria-label="Editar nota"><FilePenLine className="size-3.5" /></button>
-              <button onClick={remove} className="p-1.5 text-slate-500 hover:text-[#d86c77]" aria-label="Excluir nota"><Trash2 className="size-3.5" /></button>
+              <button onClick={() => setEditing(true)} className="icone text-tinta" aria-label="Editar nota"><FilePenLine className="size-4.5" /></button>
+              <button onClick={remove} className="icone text-tinta" aria-label="Excluir nota"><Trash2 className="size-4.5" /></button>
             </>
           )}
         </div>
@@ -652,16 +630,16 @@ function RecordNotes({ type, id }: { type: NoteEntityType; id: number }) {
   }
 
   return (
-    <div className="border-t border-white/[0.07] px-6 py-5">
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#d4a72c]">Notas</p>
+    <div className="mx-6 border-t border-linha py-5">
+      <h3 className="mb-3 font-semibold">Notas</h3>
       <div className="flex flex-col gap-3">
-        {notes.length === 0 && <p className="text-xs text-slate-600">Nenhuma nota ainda.</p>}
+        {notes.length === 0 && <p className="text-cinza">Nenhuma nota ainda.</p>}
         {notes.map(n => <NoteItem key={n.id} note={n} onChanged={load} />)}
       </div>
-      {error && <p className="mt-3 text-[11px] text-[#e29aa1]">{error}</p>}
+      {error && <div className="mt-3"><Erro>{error}</Erro></div>}
       <div className="mt-4 flex gap-2">
-        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Escreva uma nota..." className={inputClass} />
-        <button onClick={add} className="shrink-0 rounded-lg bg-[#5146d8] px-4 text-xs font-semibold text-white hover:bg-[#635bff]">Adicionar</button>
+        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Escreva uma nota" aria-label="Nova nota" className="campo" />
+        <button onClick={add} className="botao botao-linha">Adicionar</button>
       </div>
     </div>
   )
@@ -691,16 +669,15 @@ export function NotesPage() {
 
   return (
     <>
-      <Heading title="Notas" subtitle="Observações registradas nos seus imóveis, clientes, contratos e serviços." />
-      <p className="mb-5 text-xs text-slate-500">Para criar uma nota, abra um imóvel, cliente, contrato ou serviço e use a seção &ldquo;Notas&rdquo;.</p>
-      <div className="mb-6 flex rounded-xl border border-white/[0.07] bg-[#0b0e22] p-4">
-        <select value={type} onChange={e => { setType(e.target.value); setPageNum(1) }} className="h-10 rounded-lg border border-white/10 bg-[#10132a] px-3 text-xs text-slate-300 outline-none focus:border-[#d4a72c]" aria-label="Filtrar por tipo">
+      <Titulo sub="Para criar uma nota, abra um imóvel, cliente, contrato ou serviço.">Notas</Titulo>
+      <div className="mb-5">
+        <select value={type} onChange={e => { setType(e.target.value); setPageNum(1) }} className="campo w-auto" aria-label="Filtrar por tipo">
           <option value="">Todos os tipos</option>
           {(Object.keys(ENTITY_LABEL) as NoteEntityType[]).map(t => <option key={t} value={t}>{ENTITY_LABEL[t]}</option>)}
         </select>
       </div>
-      {error && <ErrorBanner message={error} />}
-      {!data ? <Spinner /> : data.items.length === 0 ? <EmptyState title="Nenhuma nota encontrada" /> : (
+      {error && <Erro>{error}</Erro>}
+      {!data ? <Carregando /> : data.items.length === 0 ? <EmptyState title="Nenhuma nota encontrada" /> : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.items.map(n => <NoteItem key={n.id} note={n} showEntity onChanged={() => setReload(r => r + 1)} />)}
@@ -720,10 +697,10 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
   const isSelect = f.type === 'select' || f.type === 'relation'
   const inputMode = f.type === 'money' || f.type === 'int' || f.mask === 'cpf' || f.mask === 'cep' ? 'numeric' : f.type === 'decimal' ? 'decimal' : f.mask === 'phone' ? 'tel' : undefined
   return (
-    <label className={`flex flex-col gap-2 text-xs text-slate-400 ${f.wide ? 'sm:col-span-2' : ''}`}>
-      <span>{f.label}{f.required && <span className="text-[#d4a72c]"> *</span>}</span>
+    <label className={`flex flex-col gap-1.5 text-[15px] ${f.wide ? 'sm:col-span-2' : ''}`}>
+      <span className="font-semibold">{f.label}{!f.required && !f.hint && <span className="font-normal text-cinza"> (opcional)</span>}</span>
       {isSelect ? (
-        <select required={f.required} value={value} onChange={e => set(name, e.target.value)} className={inputClass}>
+        <select required={f.required} value={value} onChange={e => set(name, e.target.value)} className="campo">
           {f.type === 'relation' && <option value="">Selecione</option>}
           {f.optional && <option value="">Não definido</option>}
           {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -739,12 +716,12 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
           autoComplete="off"
           value={value}
           onChange={e => set(name, applyMask(f, e.target.value))}
-          className={inputClass}
+          className="campo"
         />
       )}
-      {f.hint && <span className="text-[10px] text-slate-600">{f.hint}</span>}
+      {f.hint && <span className="text-[14px] text-cinza">{f.hint}</span>}
       {f.type === 'relation' && options.length === 0 && (
-        <span className="text-[10px] text-[#e5be55]">Cadastre {f.relation === 'property' ? 'um imóvel' : 'um cliente'} primeiro.</span>
+        <span className="text-[14px] font-semibold text-telha">Cadastre {f.relation === 'property' ? 'um imóvel' : 'um cliente'} primeiro.</span>
       )}
     </label>
   )
@@ -796,14 +773,14 @@ function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; 
         </div>
 
         {def.extras && extraDefs.length > 0 && (
-          <div className="border-t border-white/[0.07] px-6 py-4">
+          <div className="mx-6 border-t border-linha py-4">
             {def.extras.advanced ? (
-              <button type="button" onClick={() => setShowAdvanced(s => !s)} aria-expanded={showAdvanced} className="flex w-full items-center justify-between text-left text-xs font-medium text-[#d4a72c]">
-                <span>{def.extras.title} <span className="ml-1 font-normal text-slate-600">(opcional)</span></span>
+              <button type="button" onClick={() => setShowAdvanced(s => !s)} aria-expanded={showAdvanced} className="flex w-full items-center justify-between py-1 text-left font-semibold">
+                <span>{def.extras.title} <span className="ml-1 font-normal text-cinza">(opcional)</span></span>
                 <ChevronDown className={`size-4 transition ${showAdvanced ? 'rotate-180' : ''}`} />
               </button>
             ) : (
-              <p className="text-xs font-medium text-[#d4a72c]">{def.extras.title} <span className="ml-1 font-normal text-slate-600">(opcional · muda conforme o tipo)</span></p>
+              <p className="font-semibold">{def.extras.title} <span className="ml-1 font-normal text-cinza">(opcional, muda conforme o tipo)</span></p>
             )}
             {(!def.extras.advanced || showAdvanced) && (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -813,10 +790,10 @@ function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; 
           </div>
         )}
 
-        {error && <div className="px-6"><ErrorBanner message={error} /></div>}
-        <div className="flex justify-end gap-3 border-t border-white/[0.07] px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2.5 text-xs text-slate-400 hover:bg-white/5">Cancelar</button>
-          <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-lg bg-[#5146d8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#635bff] disabled:opacity-60">
+        {error && <div className="px-6"><Erro>{error}</Erro></div>}
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-cal px-6 py-4">
+          <button type="button" onClick={onClose} className="botao botao-leve">Cancelar</button>
+          <button type="submit" disabled={saving} className="botao botao-barro">
             {saving && <Loader2 className="size-3.5 animate-spin" />}
             Salvar
           </button>
@@ -829,7 +806,7 @@ function FormModal({ def, row, lookups, onClose, onSaved }: { def: ResourceDef; 
 // ======================================================================
 // Página genérica (lista + filtros + paginação + criar/editar/excluir + detalhes)
 // ======================================================================
-export function ResourcePage({ page, initialStatus = '' }: { page: ResourcePageKey; initialStatus?: string }) {
+export function ResourcePage({ page, data: tudo, initialStatus = '', openId, onChanged }: { page: ResourcePageKey; data: AppData | null; initialStatus?: string; openId?: number; onChanged: () => void }) {
   const def = RESOURCES[page]
   const lookups = useLookups()
 
@@ -842,6 +819,16 @@ export function ResourcePage({ page, initialStatus = '' }: { page: ResourcePageK
   const [reload, setReload] = useState(0)
   const [form, setForm] = useState<{ row: Row | null } | null>(null)
   const [detail, setDetail] = useState<Row | null>(null)
+
+  // veio de um clique na rua ou em "Para resolver": abre direto o registro
+  useEffect(() => {
+    if (!openId) return
+    let off = false
+    api<Row>(`/${def.path}/get/id/${openId}`).then(r => !off && setDetail(r)).catch(e => !off && setError(errMsg(e)))
+    return () => {
+      off = true
+    }
+  }, [def, openId])
 
   // espera o usuário parar de digitar antes de chamar a API
   useEffect(() => {
@@ -874,68 +861,94 @@ export function ResourcePage({ page, initialStatus = '' }: { page: ResourcePageK
     try {
       await api(`/${def.path}/delete/${row.id}`, { method: 'DELETE' })
       setReload(r => r + 1)
+      onChanged()
     } catch (e) {
       setError(errMsg(e))
     }
   }
 
+  const novo = <button onClick={() => setForm({ row: null })} className="botao botao-barro"><Plus className="size-5" />{def.newLabel}</button>
+  const acoes = (row: Row, nome: string) => (
+    <>
+      <button onClick={() => setForm({ row })} className="icone" aria-label={`Editar ${nome}`} title="Editar"><FilePenLine className="size-4.5" /></button>
+      <button onClick={() => remove(row)} className="icone hover:text-telha" aria-label={`Excluir ${nome}`} title="Excluir"><Trash2 className="size-4.5" /></button>
+    </>
+  )
+
   return (
     <>
-      <Heading title={def.title} subtitle={def.subtitle} action={def.newLabel} onAction={() => setForm({ row: null })} />
-      {(page === 'Imóveis' || page === 'Clientes') && <ExcelBar onImported={() => setReload(r => r + 1)} />}
+      <Titulo sub={def.subtitle} acao={novo}>{def.title}</Titulo>
 
-      {(def.searchParam || def.statusOptions) && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-[#0b0e22] p-4 sm:flex-row">
-          {def.searchParam && (
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-600" />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder={def.searchPlaceholder} className={`${inputClass} pl-10 text-xs`} />
-            </div>
-          )}
-          {def.statusOptions && (
-            <select value={status} onChange={e => { setStatus(e.target.value); setPageNum(1) }} className="h-10 rounded-lg border border-white/10 bg-[#10132a] px-3 text-xs text-slate-300 outline-none focus:border-[#d4a72c]" aria-label="Filtrar por status">
-              <option value="">Todos os status</option>
-              {def.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          )}
-        </div>
-      )}
+      <div className="mb-5 flex flex-wrap items-start gap-3 empty:hidden">
+        {def.searchParam && (
+          <div className="relative min-w-60 flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-cinza" />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={def.searchPlaceholder} aria-label={def.searchPlaceholder} className="campo pl-11" />
+          </div>
+        )}
+        {def.statusOptions && page !== 'Serviços' && (
+          <select value={status} onChange={e => { setStatus(e.target.value); setPageNum(1) }} className="campo w-auto" aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            {def.statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )}
+        {(page === 'Imóveis' || page === 'Clientes') && <div className="sm:ml-auto"><ExcelBar onImported={() => { setReload(r => r + 1); onChanged() }} /></div>}
+      </div>
 
-      {error && <ErrorBanner message={error} />}
+      {error && <Erro>{error}</Erro>}
 
-      {!data ? (
-        <Spinner />
+      {page === 'Serviços' ? (
+        !tudo ? (
+          !error && <Carregando />
+        ) : tudo.services.length === 0 ? (
+          <EmptyState title="Nenhum serviço cadastrado ainda" action={novo} />
+        ) : (
+          <Quadro data={tudo} onOpen={setDetail} acoes={s => acoes(s, s.name)} onChanged={onChanged} />
+        )
+      ) : !data ? (
+        !error && <Carregando />
       ) : data.items.length === 0 ? (
-        <EmptyState title={debounced || status ? 'Nada encontrado com esses filtros' : `Nenhum registro em ${def.title.toLowerCase()} ainda`} />
+        <EmptyState title={debounced || status ? 'Nada encontrado com esses filtros' : `Nenhum registro em ${def.title.toLowerCase()} ainda`} action={debounced || status ? undefined : novo} />
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.items.map(row => {
-              const c = def.card(row, lookups)
-              return (
-                <article key={row.id} onClick={() => setDetail(row)} onKeyDown={e => e.key === 'Enter' && setDetail(row)} tabIndex={0} className="loctis-card group relative cursor-pointer rounded-2xl border border-white/[0.07] bg-[#0b0e22] p-5 shadow-[0_12px_35px_rgba(1,3,14,.18)] transition hover:border-[#d4a72c]/45 hover:bg-[#10132a]">
-                  <div className="mb-4 flex items-start justify-between gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-xl bg-[#5146d8]/15 text-[#8d87ff]"><Eye className="size-[18px]" /></div>
-                    {c.badge && <Badge label={c.badge} />}
-                  </div>
-                  <h2 className="text-base font-medium text-white">{c.title}</h2>
-                  <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{c.subtitle}</p>
-                  <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-4">
-                    {c.meta.map(([label, value]) => (
-                      <div key={label} className="min-w-0">
-                        <p className="text-[9px] uppercase tracking-[.12em] text-slate-600">{label}</p>
-                        <p className="mt-1 truncate text-xs text-slate-300">{value}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex justify-end gap-1" onClick={e => e.stopPropagation()}>
-                    <button onClick={() => setForm({ row })} className="rounded-md p-2 text-slate-500 hover:bg-white/5 hover:text-[#635bff]" aria-label="Editar"><FilePenLine className="size-3.5" /></button>
-                    <button onClick={() => remove(row)} className="rounded-md p-2 text-slate-500 hover:bg-white/5 hover:text-[#d86c77]" aria-label="Excluir"><Trash2 className="size-3.5" /></button>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+          {page === 'Contratos' ? (
+            <LinhaDoTempo contratos={data.items as Contract[]} imovel={id => enderecoCurto(propLabel(lookups, id))} cliente={id => clientLabel(lookups, id)} onOpen={setDetail} acoes={c => acoes(c, `contrato ${c.id}`)} />
+          ) : page === 'Imóveis' ? (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-y-9 pt-3 max-sm:grid-cols-2">
+              {data.items.map(row => {
+                const contrato = vigenteDe(tudo, row.id)
+                const dias = contrato ? diasAte(contrato.end_date) : 0
+                return (
+                  <li key={row.id} className="group relative flex flex-col items-center text-center">
+                    <span className="flex h-[176px] w-full items-end justify-center border-b-[3px] border-tinta px-2"><Fachada casa={row as { id: number; kind: string }} escala={0.88} className={`transition-transform duration-300 ease-sai group-hover:-translate-y-1 ${row.status === 'rented' ? '' : 'opacity-50'}`} /></span>
+                    <button onClick={() => setDetail(row)} className="mt-3 line-clamp-2 px-1 font-semibold leading-snug after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">{enderecoCurto(row.address)}</button>
+                    <span className="mb-2 mt-0.5 text-[15px] text-cinza">{labelOf(KIND, row.kind)}{contrato && `, ${brl(contrato.value)}`}</span>
+                    {contrato && dias <= 60 ? <Selo tom="vence">{dias === 0 ? 'Vence hoje' : `Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`}</Selo> : <Badge label={labelOf(PROPERTY_STATUS, row.status)} />}
+                    <span className="z-10 mt-1 flex">{acoes(row, row.address)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <ul className="painel px-3 py-2">
+              {data.items.map(row => {
+                const c = def.card(row, lookups)
+                return (
+                  <li key={row.id} className="relative border-linha not-first:border-t">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-areia/50">
+                      <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-t-full rounded-b font-bold ${['bg-barro', 'bg-verdete', 'bg-pessego'][row.id % 3]}`}>{c.title[0]?.toUpperCase()}</span>
+                      <button onClick={() => setDetail(row)} className="min-w-0 flex-[2_1_0] text-left after:absolute after:inset-0">
+                        <span className="block truncate font-semibold">{c.title}</span>
+                        <span className="block truncate text-[15px] text-cinza">{c.subtitle}</span>
+                      </button>
+                      {c.meta.map(([label, value]) => <span key={label} className="min-w-0 flex-1 truncate text-[15px] max-lg:hidden"><span className="sr-only">{label}: </span>{value}</span>)}
+                      <span className="z-10 flex">{acoes(row, c.title)}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
           <Pager data={data} onPage={setPageNum} />
         </>
       )}
@@ -950,24 +963,29 @@ export function ResourcePage({ page, initialStatus = '' }: { page: ResourcePageK
             setForm(null)
             setDetail(null)
             setReload(r => r + 1)
+            onChanged()
           }}
         />
       )}
 
       {detail && (
-        <Modal title={def.card(detail, lookups).title} onClose={() => setDetail(null)}>
-          <div className="grid gap-px bg-white/[0.06] sm:grid-cols-2">
+        <Modal
+          title={page === 'Imóveis' ? enderecoCurto(detail.address) : page === 'Contratos' ? enderecoCurto(propLabel(lookups, detail.property_id)) : def.card(detail, lookups).title}
+          topo={page === 'Imóveis' && <div className="escuro bg-petroleo"><div className="flex h-[200px] items-end justify-center"><Fachada casa={detail as { id: number; kind: string }} className="acesa" style={{ '--t': '23s', '--d': '4s' } as React.CSSProperties} /></div><div className="calcada h-8 border-t-4 border-tinta" /></div>}
+          onClose={() => setDetail(null)}
+        >
+          <dl className="grid gap-x-6 px-6 pb-3 sm:grid-cols-2">
             {[...def.details(detail, lookups), ...describeExtras(detail.extra_data, def.extras, def.toForm(detail))].map(([label, value]) => (
-              <div key={label} className="bg-[#0b0e22] px-6 py-4">
-                <p className="text-[10px] uppercase tracking-[0.12em] text-slate-600">{label}</p>
-                <p className="mt-1 break-words text-sm text-slate-200">{value}</p>
+              <div key={label} className="border-t border-linha py-3">
+                <dt className="text-[14px] text-cinza">{label}</dt>
+                <dd className="break-words font-semibold">{value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
           <RecordNotes type={def.path} id={detail.id} />
-          <div className="flex justify-end gap-3 border-t border-white/[0.07] px-6 py-4">
-            <button onClick={() => setDetail(null)} className="rounded-lg px-4 py-2.5 text-xs text-slate-400 hover:bg-white/5">Fechar</button>
-            <button onClick={() => { setForm({ row: detail }); setDetail(null) }} className="rounded-lg bg-[#5146d8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#635bff]">Editar</button>
+          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-linha bg-cal px-6 py-4">
+            <button onClick={() => setDetail(null)} className="botao botao-leve">Fechar</button>
+            <button onClick={() => { setForm({ row: detail }); setDetail(null) }} className="botao botao-barro">Editar</button>
           </div>
         </Modal>
       )}
