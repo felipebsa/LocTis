@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastapi import FastAPI
 import os
+from app.core import login_limit
 from app.database import get_db, engine, Base
 from app.main import app
 from app.routes.landlord import create_landlord, login
@@ -19,6 +20,7 @@ def create_tables():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     app.dependency_overrides[get_db] = override_get_db
+    login_limit._attempts.clear()
     yield
     app.dependency_overrides.clear()
 
