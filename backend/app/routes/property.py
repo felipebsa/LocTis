@@ -22,6 +22,7 @@ def property_create(property: SchemaPropertyCreate, db: Session = Depends(get_db
         cep = property.cep,
         kind = property.kind,
         status = property.status,
+        condominium = property.condominium,
         extra_data = property.extra_data
     )
     db.add(db_property)
@@ -90,6 +91,7 @@ def update_by_put_property(id: int, property: SchemaPropertyUpdate, db: Session 
     db_property.cep = property.cep
     db_property.kind = property.kind
     db_property.status = property.status
+    db_property.condominium = property.condominium
     db_property.extra_data = property.extra_data
     db.commit()
     db.refresh(db_property)

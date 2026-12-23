@@ -3,13 +3,15 @@
 import { useMemo, useState } from 'react'
 import { ArrowDownToLine } from 'lucide-react'
 import { FinanceChart } from '@/components/finance-chart'
+import { ImoveisPage } from '@/components/imoveis'
+import { ImpostosPage } from '@/components/impostos'
 import { Titulo } from '@/components/marca'
 import { NotesPage, PROPERTY_STATUS, ResourcePage } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
-import { emVigor, enderecoCurto, monthlySeries, type AppData } from '@/lib/dashboard'
+import { emVigor, monthlySeries, type AppData } from '@/lib/dashboard'
 import { brl } from '@/lib/format'
 
-type PageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços' | 'Notas' | 'Relatórios' | 'Configurações'
+type PageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços' | 'Notas' | 'Impostos' | 'Relatórios' | 'Configurações'
 
 const STATUS_COLOR: Record<string, string> = { available: 'bg-linha', rented: 'bg-petroleo', maintenance: 'bg-aviso', inactive: 'bg-cinza' }
 
@@ -59,14 +61,14 @@ function ReportsPage({ data }: { data: AppData | null }) {
 
   return (
     <>
-      <Titulo sub="Aluguéis marcados como recebidos, menos os gastos com serviços." acao={<button onClick={exportCsv} disabled={!data} className="botao botao-linha"><ArrowDownToLine className="size-4.5" />Baixar planilha</button>}>Relatórios</Titulo>
+      <Titulo sub="Aluguéis marcados como recebidos, menos os gastos com serviços. O IPTU e o condomínio pagos junto ficam de fora." acao={<button onClick={exportCsv} disabled={!data} className="botao botao-linha"><ArrowDownToLine className="size-4.5" />Baixar planilha</button>}>Relatórios</Titulo>
       <div className="mb-5 flex flex-wrap gap-3">
         <select value={period} onChange={e => setPeriod(e.target.value as PeriodKey)} className="campo w-auto" aria-label="Período">
           {PERIODS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
         <select value={propertyId} onChange={e => setPropertyId(e.target.value)} className="campo w-auto max-w-full sm:max-w-xs" aria-label="Imóvel">
           <option value="">Todos os imóveis</option>
-          {data?.properties.map(p => <option key={p.id} value={p.id}>{enderecoCurto(p.address)}</option>)}
+          {data?.properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
 
@@ -117,9 +119,11 @@ function SettingsPage() {
 
 export function ManagementPage({ page, data, openId, resetKey, onChanged, onImovel }: { page: PageKey; data: AppData | null; openId?: number; resetKey: number; onChanged: () => void; onImovel: (id: number) => void }) {
   if (page === 'Notas') return <NotesPage />
+  if (page === 'Impostos') return <ImpostosPage data={data} onChanged={onChanged} />
   if (page === 'Relatórios') return <ReportsPage data={data} />
   if (page === 'Configurações') return <SettingsPage />
-  return <ResourcePage key={`${page}-${resetKey}`} page={page} data={data} openId={openId} onChanged={onChanged} onImovel={onImovel} />
+  if (page === 'Imóveis') return <ImoveisPage key={resetKey} data={data} onChanged={onChanged} onImovel={onImovel} />
+  return <ResourcePage key={`${page}-${resetKey}`} page={page} data={data} openId={openId} onChanged={onChanged} />
 }
 
 export type { PageKey }

@@ -15,6 +15,7 @@ from app.routes.note import router as note_router
 from app.routes.excel import router as excel_router
 from app.routes.payment import router as payment_router
 from app.routes.dashboard import router as dashboard_router
+from app.routes.tax import router as tax_router
 
 #models
 from app.models.landlord import  Landlord
@@ -55,3 +56,4 @@ app.include_router(note_router)
 app.include_router(excel_router)
 app.include_router(payment_router)
 app.include_router(dashboard_router)
+app.include_router(tax_router)

@@ -7,7 +7,7 @@ import { Carregando, Erro, Selo } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { excluirRegistro, FormModal, KIND, labelOf, linkWhatsApp, RecordNotes, SeloContrato, SeloImovel, SERVICE_STATUS, type ResourcePageKey } from '@/components/resources'
 import { api, type Rent } from '@/lib/api'
-import { contratoAtivoDe, enderecoCurto, type AppData } from '@/lib/dashboard'
+import { contratoAtivoDe, type AppData } from '@/lib/dashboard'
 import { brl, fmtDay, maskCep, maskMoney, maskPhone, moneyToInput, parseMoney } from '@/lib/format'
 
 const hoje = () => new Date().toLocaleDateString('en-CA') // AAAA-MM-DD no fuso do aparelho
@@ -71,8 +71,9 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
   const secao = 'mx-6 border-t border-linha py-4'
 
   return (
-    <Modal title={enderecoCurto(imovel.address)} onClose={onClose}>
+    <Modal title={imovel.name} onClose={onClose}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-4 text-cinza">
+        {imovel.address !== imovel.name && <span className="w-full">{imovel.address}</span>}
         <SeloImovel status={imovel.status} />
         <span>{labelOf(KIND, imovel.kind)}</span>
         {imovel.cep && <span>CEP {maskCep(imovel.cep)}</span>}
@@ -108,7 +109,7 @@ export function FichaImovel({ id, data, rev, onClose, onChanged }: { id: number;
             const chave = `${r.contract_id}-${r.month}`
             return (
               <li key={chave} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-linha py-2.5 not-first:border-t">
-                <span className="min-w-0"><span className="block">{nomeDoMes(r.month)} <span className="tabular-nums text-cinza">{brl(r.value)}</span></span><SeloAluguel r={r} /></span>
+                <span className="min-w-0"><span className="block">{nomeDoMes(r.month)} <span className="tabular-nums text-cinza">{brl(r.value)}</span></span>{r.charges > 0 && <span className="block text-[14px] text-cinza">Inclui {brl(r.charges)} de {r.charges_label ?? 'IPTU e condomínio'}</span>}<SeloAluguel r={r} /></span>
                 {recebendo === chave ? null : r.status === 'paid' ? (
                   <button disabled={ocupado} onClick={() => window.confirm('Desfazer este recebimento?') && executar(() => desfazer(r.payment_id!))} className="botao botao-leve text-cinza">Desfazer</button>
                 ) : (

@@ -50,7 +50,7 @@ SERVICE_STATUS_LABEL = {
 }
 
 CLIENT_HEADERS = ["Nome", "CPF/CNPJ", "E-mail", "Telefone"]
-PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status"]
+PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status", "Condomínio", "Unidade", "Bloco"]
 
 
 def _add_sheet(wb: Workbook, title: str, headers: list[str], rows: list[list]):
@@ -85,13 +85,14 @@ def export_xlsx(db: Session = Depends(get_db), cl=Depends(get_current_user)):
     contracts = db.execute(select(Contract).where(Contract.landlord_id == cl.id).order_by(Contract.id)).scalars().all()
     services = db.execute(select(Service).where(Service.landlord_id == cl.id).order_by(Service.id)).scalars().all()
 
-    prop_by_id = {p.id: p.address for p in props}
+    prop_by_id = {p.id: p.name if p.condominium else p.address for p in props}
     client_by_id = {c.id: c for c in clients}
 
     wb = Workbook()
     wb.remove(wb.active)
     _add_sheet(wb, "Imóveis", PROPERTY_HEADERS,
-               [[p.address, p.cep, KIND_LABEL[p.kind], PROPERTY_STATUS_LABEL[p.status]] for p in props])
+               [[p.address, p.cep, KIND_LABEL[p.kind], PROPERTY_STATUS_LABEL[p.status], p.condominium,
+                 (p.extra_data or {}).get("numero"), (p.extra_data or {}).get("bloco")] for p in props])
     _add_sheet(wb, "Clientes", CLIENT_HEADERS,
                [[c.name, c.cpf, c.email, c.phone] for c in clients])
     _add_sheet(wb, "Contratos", ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "Início", "Término", "Status"],
@@ -109,7 +110,7 @@ def import_template(cl=Depends(get_current_user)):
     wb = Workbook()
     wb.remove(wb.active)
     _add_sheet(wb, "Clientes", CLIENT_HEADERS, [["Maria da Silva", "12345678900", "maria@email.com", "11999998888"]])
-    _add_sheet(wb, "Imóveis", PROPERTY_HEADERS, [["Rua das Flores, 123 - Centro, São Paulo/SP", "01001000", "Apartamento", "Disponível"]])
+    _add_sheet(wb, "Imóveis", PROPERTY_HEADERS, [["Rua das Flores, 123 - Centro, São Paulo/SP", "01001000", "Apartamento", "Disponível", "Edifício Aurora", "101", "A"]])
     ws = wb.create_sheet("Instruções")
     for line in [
         "Preencha as abas Clientes e Imóveis a partir da linha 2 (apague o exemplo).",
@@ -120,7 +121,8 @@ def import_template(cl=Depends(get_current_user)):
         "CEP: opcional, 8 dígitos, com ou sem hífen.",
         "Tipo: opcional (deduzido pelo nome: galpão, sala, casa). Valores: " + ", ".join(KIND_LABEL.values()),
         "Status: opcional (com locatário vira Alugado). Valores: " + ", ".join(PROPERTY_STATUS_LABEL.values()),
-        "Endereço já cadastrado é ignorado, então importar de novo não duplica.",
+        "Condomínio, Unidade e Bloco: opcionais. Imóveis com o mesmo condomínio ficam juntos no painel.",
+        "Endereço já cadastrado (com a mesma unidade) é ignorado, então importar de novo não duplica.",
     ]:
         ws.append([line])
     ws.column_dimensions["A"].width = 90
@@ -197,6 +199,9 @@ COLUMNS = {
     "phone": {"telefone", "celular", "fone"},
     "rent": {"valor aluguel", "aluguel", "valor do aluguel"},
     "iptu": {"iptu"},
+    "condominium": {"condominio", "nome do condominio", "predio", "edificio"},
+    "unit": {"unidade", "apartamento", "apto"},
+    "block": {"bloco", "torre"},
 }
 
 
@@ -244,7 +249,15 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
 
     result = {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 0, "erros": []}
     known_docs = set(db.execute(select(Client.cpf).where(Client.landlord_id == cl.id)).scalars())
-    known_addresses = {_key(a) for a in db.execute(select(Property.address).where(Property.landlord_id == cl.id)).scalars()}
+    known_addresses = set()
+
+    def remember(address, extra):
+        """Sem unidade, o endereço basta para reconhecer o imóvel; com ela, só a mesma unidade é repetida."""
+        extra = extra or {}
+        known_addresses.update({_key(address), (_key(address), _key(extra.get("numero")), _key(extra.get("bloco")))})
+
+    for address, extra in db.execute(select(Property.address, Property.extra_data).where(Property.landlord_id == cl.id)):
+        remember(address, extra)
     total_rows = 0
 
     for ws, header_line, cols in sheets:
@@ -285,6 +298,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
             address = _text(get(row, "address"))
             if "address" in cols and address:
                 cep = _digits(get(row, "cep"))
+                unit, block = _text(get(row, "unit")), _text(get(row, "block"))
+                # em planilhas de locação a coluna Condomínio costuma ser a taxa em reais, não o nome
+                fee = _money(get(row, "condominium"))
+                condominium = "" if fee is not None else " ".join(_text(get(row, "condominium")).split())
                 kind = _parse_choice(get(row, "kind"), KIND_LABEL) if _text(get(row, "kind")) else _guess_kind(address)
                 if _text(get(row, "status")):
                     status = _parse_choice(get(row, "status"), PROPERTY_STATUS_LABEL)
@@ -298,8 +315,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                     errors.append("Tipo inválido. Use: " + ", ".join(KIND_LABEL.values()))
                 elif status is None:
                     errors.append("Status inválido. Use: " + ", ".join(PROPERTY_STATUS_LABEL.values()))
-                elif _key(address) not in known_addresses:
-                    extra = {}
+                elif len(condominium) > 120:
+                    errors.append("Nome do condomínio muito longo")
+                elif ((_key(address), _key(unit), _key(block)) if unit else _key(address)) not in known_addresses:
+                    extra = {k: v for k, v in {"numero": unit, "bloco": block, "condominio": fee}.items() if v}
                     rent, iptu = _money(get(row, "rent")), _money(get(row, "iptu"))
                     if rent:
                         extra["valor_aluguel"] = rent
@@ -307,7 +326,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                         extra["iptu"] = iptu
                     if name:
                         extra["locatario"] = name
-                    new_property = Property(landlord_id=cl.id, address=address, cep=cep, kind=kind, status=status,
+                    new_property = Property(landlord_id=cl.id, address=address, cep=cep, kind=kind, status=status, condominium=condominium or None,
                                             extra_data=extra or None)
             elif "address" in cols and "name" not in cols:
                 errors.append("Endereço obrigatório")
@@ -321,7 +340,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                 result["clientes_criados"] += 1
             if new_property:
                 db.add(new_property)
-                known_addresses.add(_key(new_property.address))
+                remember(new_property.address, new_property.extra_data)
                 result["imoveis_criados"] += 1
             if not new_client and not new_property:
                 result["ignorados"] += 1  # já existia

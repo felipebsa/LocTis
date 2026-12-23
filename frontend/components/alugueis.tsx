@@ -5,12 +5,22 @@ import { Selo } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { linkWhatsApp } from '@/components/resources'
 import { api, type Payment, type Rent } from '@/lib/api'
-import { diasAte, enderecoCurto } from '@/lib/dashboard'
+import { diasAte } from '@/lib/dashboard'
 import { brl, fmtDay } from '@/lib/format'
 
 export const nomeDoMes = (month: string, comAno = true) => {
   const nome = new Date(`${month}T00:00:00`).toLocaleDateString('pt-BR', comAno ? { month: 'long', year: 'numeric' } : { month: 'long' })
   return nome[0].toUpperCase() + nome.slice(1)
+}
+
+export const mesAtual = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
+export const moverMes = (month: string, passo: number) => {
+  const [ano, mes] = month.split('-').map(Number)
+  const d = new Date(ano, mes - 1 + passo, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
 }
 
 export const receber = (r: Rent, extra: { amount?: number; paid_at?: string } = {}) =>
@@ -27,7 +37,7 @@ export function SeloAluguel({ r }: { r: Rent }) {
 // Mensagem pronta para o dono revisar e enviar pelo WhatsApp dele.
 export function Cobranca({ r, onClose }: { r: Rent; onClose: () => void }) {
   const [texto, setTexto] = useState(
-    `Oi, ${r.client_name.split(' ')[0]}! O aluguel de ${nomeDoMes(r.month, false).toLowerCase()} de ${enderecoCurto(r.address)}, no valor de ${brl(r.value)}, venceu em ${fmtDay(r.due_date)}. Consegue me enviar o comprovante hoje?`,
+    `Oi, ${r.client_name.split(' ')[0]}! O aluguel de ${nomeDoMes(r.month, false).toLowerCase()} de ${r.property_name}, no valor de ${brl(r.value)}${r.charges ? ` (${brl(r.value - r.charges)} de aluguel e ${brl(r.charges)} de ${r.charges_label ?? 'IPTU e condomínio'})` : ''}, venceu em ${fmtDay(r.due_date)}. Consegue me enviar o comprovante hoje?`,
   )
   const [copiado, setCopiado] = useState(false)
   return (

@@ -10,7 +10,7 @@ import { Modal } from '@/components/modal'
 import { FormModal, type ResourcePageKey } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
 import { useAppData } from '@/lib/dashboard'
-import { Building2, CalendarCheck, ChartColumn, Ellipsis, FileText, LogOut, Plus, StickyNote, User, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarCheck, ChartColumn, Ellipsis, FileText, Landmark, LogOut, Plus, StickyNote, User, Users, Wrench, type LucideIcon } from 'lucide-react'
 
 type View = 'Início' | PageKey
 
@@ -21,6 +21,7 @@ const NAV: { label: View; icon: LucideIcon }[] = [
   { label: 'Contratos', icon: FileText },
   { label: 'Serviços', icon: Wrench },
   { label: 'Notas', icon: StickyNote },
+  { label: 'Impostos', icon: Landmark },
   { label: 'Relatórios', icon: ChartColumn },
 ]
 const NOVOS: { page: ResourcePageKey; label: string; icon: LucideIcon }[] = [

@@ -16,6 +16,7 @@ class Payment(Base):
     contract_id: Mapped[int] = mapped_column(ForeignKey("contracts.id"))
     month: Mapped[date] = mapped_column()  # sempre o dia 1 do mês do aluguel
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    charges: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default="0")  # parte do valor que é IPTU e condomínio pagos junto
     paid_at: Mapped[date] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

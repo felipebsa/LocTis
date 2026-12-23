@@ -41,7 +41,7 @@ def test_export_has_all_sheets_and_only_own_data(auth_headers, auth_headers_othe
     clients = list(wb["Clientes"].iter_rows(min_row=2, values_only=True))
     assert clients == [("Fernanda Souza", "12345678900", "fernanda@gmail.com", "11999998888")]
     props = list(wb["Imóveis"].iter_rows(min_row=2, values_only=True))
-    assert props == [("Rua das Flores, 123", "01001-000", "Apartamento", "Disponível")]
+    assert props == [("Rua das Flores, 123", "01001-000", "Apartamento", "Disponível", None, None, None)]
 
 
 def test_template_downloads(auth_headers):
@@ -142,3 +142,22 @@ def test_import_requires_known_sheet(auth_headers):
 ])
 def test_money_from_spreadsheet(cell, expected):
     assert _money(cell) == expected
+
+
+def test_condominium_units_with_the_same_address(auth_headers):
+    header = ["Endereço", "Tipo", "Condomínio", "Unidade", "Bloco"]
+    content = make_xlsx({"Imóveis": [header, ["Rua A, 10", "Apartamento", "Edifício Sol", 101, "A"], ["Rua A, 10", "Apartamento", "Edifício Sol", 102, "A"], ["Rua A, 10", "Apartamento", "Edifício Sol", 101, "B"]]})
+    assert upload(content, auth_headers).json()["imoveis_criados"] == 3
+    assert upload(content, auth_headers).json()["ignorados"] == 3
+    names = {p["name"] for p in client.get("/property/get/all", headers=auth_headers).json()["items"]}
+    assert names == {"Edifício Sol, apto 101, bloco A", "Edifício Sol, apto 102, bloco A", "Edifício Sol, apto 101, bloco B"}
+
+    # o arquivo exportado volta sem duplicar nada
+    exported = client.get("/excel/export", headers=auth_headers).content
+    assert upload(exported, auth_headers).json()["imoveis_criados"] == 0
+
+
+def test_condominium_column_with_money_is_the_fee(auth_headers):
+    upload(make_xlsx({"Imóveis": [["Endereço", "Condomínio"], ["Rua B, 20", "R$ 450,00"]]}), auth_headers)
+    [prop] = client.get("/property/get/all", headers=auth_headers).json()["items"]
+    assert (prop["condominium"], prop["extra_data"]) == (None, {"condominio": 450})

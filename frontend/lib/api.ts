@@ -164,18 +164,20 @@ export type Note = {
   created_at: string
 }
 
-export type Payment = { id: number; contract_id: number; month: string; amount: number; paid_at: string }
+export type Payment = { id: number; contract_id: number; month: string; amount: number; charges: number; paid_at: string }
 
 // Aluguel de um contrato em um mês, calculado pela API
 export type Rent = {
   contract_id: number
   property_id: number
-  address: string
+  property_name: string
   client_name: string
   client_phone: string | null
   month: string
   due_date: string
-  value: number
+  value: number // total a cobrar, já com os encargos
+  charges: number
+  charges_label: string | null
   status: 'paid' | 'late' | 'open'
   payment_id: number | null
   paid_at: string | null
@@ -185,10 +187,34 @@ export type Dashboard = {
   month: string
   rents: Rent[]
   previous_late: Rent[]
-  ending_contracts: { id: number; property_id: number; address: string; client_name: string; end_date: string }[]
-  pending_services: { id: number; name: string; address: string }[]
-  vacant_properties: { id: number; address: string }[]
+  ending_contracts: { id: number; property_id: number; property_name: string; client_name: string; end_date: string }[]
+  pending_services: { id: number; name: string; property_name: string }[]
+  vacant_properties: { id: number; name: string }[]
   counts: { properties: number; clients: number; contracts: number; services: number }
+}
+
+// Conta do carnê-leão de um mês, feita pela API (backend/app/core/tax.py)
+export type MonthlyTax = {
+  table_year: number
+  deadline: string
+  rent: number
+  owner_costs: number
+  income: number
+  discount: number
+  base: number
+  rate: number
+  tax_before_reduction: number
+  reduction: number
+  tax: number
+  minimum_payment: number
+}
+
+export type Tax = {
+  month: string
+  payments: { contract_id: number; property_id: number; property_name: string; client_name: string; payer: 'person' | 'company'; rent: number; owner_costs: number }[]
+  company_rent: number
+  monthly_tax: MonthlyTax | null
+  consumption_tax: { rented_properties: number; yearly_rent: number; properties_limit: number; yearly_rent_limit: number; applies: boolean }
 }
 
 export type Contract = {

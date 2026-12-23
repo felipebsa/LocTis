@@ -132,6 +132,9 @@ This project was built to study concepts used in real backend systems:
 * [x] Financial reports
 * [x] CSV export
 * [x] Excel export (all resources) and import (clients and properties)
+* [x] Properties grouped by category, with the units of each condominium together
+* [x] Property tax (IPTU) and condominium fees in the monthly charge, by who pays them
+* [x] Monthly income tax estimate on rents, based on the Receita Federal table (`backend/app/core/tax.py`, to be reviewed every January)
 * [x] Responsive landing page
 
 ---
@@ -177,6 +180,7 @@ http://localhost:8000/docs
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
 | Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}` |
 | Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents` |
+| Tax      | `GET /tax?month=2026-12-01` |
 | Excel    | `GET /excel/export`, `GET /excel/template`, `POST /excel/import` |
 
 ### Pagination
@@ -373,7 +377,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-The project currently has **160 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **183 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 

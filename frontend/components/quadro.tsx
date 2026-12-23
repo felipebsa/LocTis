@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Erro } from '@/components/marca'
 import { api } from '@/lib/api'
-import { enderecoCurto, type AppData, type Service } from '@/lib/dashboard'
+import { type AppData, type Service } from '@/lib/dashboard'
 import { brl } from '@/lib/format'
 
 type Status = Service['status']
@@ -27,7 +27,7 @@ export function Quadro({ data, onOpen, onChanged }: { data: AppData; onOpen: (s:
   useEffect(() => setMovidos({}), [data])
 
   const servicos = data.services.map(s => ({ ...s, status: movidos[s.id] ?? s.status })).sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const endereco = (id: number) => enderecoCurto(data.properties.find(p => p.id === id)?.address ?? `Imóvel #${id}`)
+  const endereco = (id: number) => data.properties.find(p => p.id === id)?.name ?? `Imóvel #${id}`
 
   async function mover(id: number, status: Status) {
     if (servicos.find(s => s.id === id)?.status === status) return

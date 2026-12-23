@@ -30,7 +30,7 @@ def dashboard(month: Optional[date] = None, db: Session = Depends(get_db), cl=De
     oldest = min(month, (now - LATE_WINDOW).replace(day=1))
 
     contracts = db.execute(
-        select(Contract, Property.address, Client.name, Client.phone)
+        select(Contract, Property, Client.name, Client.phone)
         .join(Property, Property.id == Contract.property_id)
         .join(Client, Client.id == Contract.client_id)
         .where(
@@ -60,29 +60,29 @@ def dashboard(month: Optional[date] = None, db: Session = Depends(get_db), cl=De
         return db.execute(select(func.count()).select_from(model).where(model.landlord_id == cl.id, *where)).scalar_one()
 
     pending = (
-        select(Service.id, Service.name, Property.address)
+        select(Service, Property)
         .join(Property, Property.id == Service.property_id)
         .where(Service.landlord_id == cl.id, Service.status == ServiceStatus.PENDING)
         .order_by(Service.created_at, Service.id)
     )
     vacant = (
-        select(Property.id, Property.address)
+        select(Property)
         .where(Property.landlord_id == cl.id, Property.status == PropertyStatus.AVAILABLE)
         .order_by(Property.address)
     )
     ending = [
-        {"id": c.id, "property_id": c.property_id, "address": address, "client_name": name, "end_date": c.end_date.date()}
-        for c, address, name, _ in contracts
+        {"id": c.id, "property_id": c.property_id, "property_name": prop.name, "client_name": name, "end_date": c.end_date.date()}
+        for c, prop, name, _ in contracts
         # inclui os que já passaram do prazo e ninguém renovou nem encerrou
         if c.status == ContractStatus.ACTIVE and c.end_date.date() <= now + ENDING_WINDOW
     ]
     return {
         "month": month,
-        "rents": sorted((item for row in contracts if (item := rent(row, month))), key=lambda r: (r["due_date"], r["address"])),
-        "previous_late": sorted(previous_late, key=lambda r: (r["due_date"], r["address"])),
+        "rents": sorted((item for row in contracts if (item := rent(row, month))), key=lambda r: (r["due_date"], r["property_name"])),
+        "previous_late": sorted(previous_late, key=lambda r: (r["due_date"], r["property_name"])),
         "ending_contracts": sorted(ending, key=lambda c: c["end_date"]),
-        "pending_services": db.execute(pending).mappings().all(),
-        "vacant_properties": db.execute(vacant).mappings().all(),
+        "pending_services": [{"id": s.id, "name": s.name, "property_name": prop.name} for s, prop in db.execute(pending)],
+        "vacant_properties": db.execute(vacant).scalars().all(),
         "counts": {
             "properties": count(Property),
             "clients": count(Client),
@@ -112,6 +112,6 @@ def property_rents(property_id: int, db: Session = Depends(get_db), cl=Depends(g
     month = (now - LATE_WINDOW).replace(day=1)
     while month <= now:
         for contract, name, phone in contracts:
-            rents.append(build_rent(contract, db_property.address, name, phone, month, payments.get((contract.id, month)), now))
+            rents.append(build_rent(contract, db_property, name, phone, month, payments.get((contract.id, month)), now))
         month = next_month(month)
     return sorted(filter(None, rents), key=lambda r: r["due_date"], reverse=True)

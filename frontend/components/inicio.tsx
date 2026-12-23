@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, House, Wrench, type LucideIcon } from 'lucide-react'
-import { Cobranca, desfazer, nomeDoMes, receber, SeloAluguel } from '@/components/alugueis'
+import { Cobranca, desfazer, mesAtual, moverMes, nomeDoMes, receber, SeloAluguel } from '@/components/alugueis'
 import { Carregando, Emblema, Erro } from '@/components/marca'
 import { Pager, POR_PAGINA } from '@/components/resources'
 import { api, type Dashboard, type Rent } from '@/lib/api'
-import { enderecoCurto, prazo } from '@/lib/dashboard'
+import { prazo } from '@/lib/dashboard'
 import { brl } from '@/lib/format'
 
 type Filtro = 'todos' | Rent['status']
@@ -19,15 +19,6 @@ const FILTROS: { value: Filtro; label: string }[] = [
 const ORDEM: Record<Rent['status'], number> = { late: 0, open: 1, paid: 2 }
 const PENDENCIAS_VISIVEIS = 6
 
-const mesAtual = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-}
-const mover = (month: string, passo: number) => {
-  const [ano, mes] = month.split('-').map(Number)
-  const d = new Date(ano, mes - 1 + passo, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-}
 const soma = (rents: Rent[]) => rents.reduce((total, r) => total + r.value, 0)
 const quantos = (n: number) => `${n} ${n === 1 ? 'aluguel' : 'aluguéis'}`
 
@@ -104,9 +95,9 @@ export function Inicio({ rev, onImovel, onContrato, onServico, onNovo, onChanged
 
   const pendencias: { key: string; icon: LucideIcon; titulo: string; sub: string; go: () => void }[] = data
     ? [
-        ...data.ending_contracts.map(c => ({ key: `k${c.id}`, icon: FileText, titulo: `Contrato: ${prazo(c.end_date).toLowerCase()}`, sub: `${enderecoCurto(c.address)}, ${c.client_name}`, go: () => onContrato(c.id) })),
-        ...data.pending_services.map(s => ({ key: `s${s.id}`, icon: Wrench, titulo: s.name, sub: `Serviço pendente em ${enderecoCurto(s.address)}`, go: () => onServico(s.id) })),
-        ...data.vacant_properties.map(p => ({ key: `p${p.id}`, icon: House, titulo: 'Imóvel vago', sub: enderecoCurto(p.address), go: () => onImovel(p.id) })),
+        ...data.ending_contracts.map(c => ({ key: `k${c.id}`, icon: FileText, titulo: `Contrato: ${prazo(c.end_date).toLowerCase()}`, sub: `${c.property_name}, ${c.client_name}`, go: () => onContrato(c.id) })),
+        ...data.pending_services.map(s => ({ key: `s${s.id}`, icon: Wrench, titulo: s.name, sub: `Serviço pendente em ${s.property_name}`, go: () => onServico(s.id) })),
+        ...data.vacant_properties.map(p => ({ key: `p${p.id}`, icon: House, titulo: 'Imóvel vago', sub: p.name, go: () => onImovel(p.id) })),
       ]
     : []
 
@@ -114,8 +105,8 @@ export function Inicio({ rev, onImovel, onContrato, onServico, onNovo, onChanged
     <>
       <div className="mb-5 flex items-center gap-1">
         <h1 className="mr-1 text-[24px] font-semibold tracking-[-0.02em]">{nomeDoMes(month)}</h1>
-        <button onClick={() => mudarMes(mover(month, -1))} className="icone" aria-label="Mês anterior"><ChevronLeft className="size-5" /></button>
-        <button onClick={() => mudarMes(mover(month, 1))} className="icone" aria-label="Próximo mês"><ChevronRight className="size-5" /></button>
+        <button onClick={() => mudarMes(moverMes(month, -1))} className="icone" aria-label="Mês anterior"><ChevronLeft className="size-5" /></button>
+        <button onClick={() => mudarMes(moverMes(month, 1))} className="icone" aria-label="Próximo mês"><ChevronRight className="size-5" /></button>
         {!atual && <button onClick={() => mudarMes(mesAtual())} className="aba">Hoje</button>}
       </div>
       {error && <Erro>{error}</Erro>}
@@ -155,7 +146,7 @@ export function Inicio({ rev, onImovel, onContrato, onServico, onNovo, onChanged
                 {lista.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA).map(r => (
                   <li key={chave(r)} className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1fr)_96px_152px_158px]">
                     <button onClick={() => onImovel(r.property_id)} className="min-w-0 text-left after:absolute after:inset-0">
-                      <span className="block truncate font-semibold">{enderecoCurto(r.address)}</span>
+                      <span className="block truncate font-semibold">{r.property_name}</span>
                       <span className="block truncate text-[14px] text-cinza">{r.month !== month && <b className="font-semibold">{nomeDoMes(r.month, false)}: </b>}{r.client_name}</span>
                     </button>
                     <span className="text-right font-medium tabular-nums">{brl(r.value)}</span>

@@ -10,6 +10,9 @@ import { parseServerDate } from '@/lib/format'
 export type Property = {
   id: number
   address: string
+  condominium: string | null
+  unit: string // como é chamado dentro do condomínio: "Apto 101, bloco A"
+  name: string // nome curto das listas
   cep: string
   kind: string
   status: 'available' | 'rented' | 'maintenance' | 'inactive'
@@ -84,7 +87,7 @@ export const emVigor = (c: Contract) => c.status === 'active' && new Date(c.end_
 // ---------- financeiro ----------
 export type MonthPoint = { key: string; label: string; revenue: number; expenses: number }
 
-// Receita do mês = aluguéis daquele mês marcados como recebidos.
+// Receita do mês = aluguéis daquele mês marcados como recebidos, sem o IPTU e o condomínio pagos junto.
 // Despesa do mês = soma dos serviços (exceto cancelados) criados naquele mês.
 export function monthlySeries(data: AppData | null, months: number, propertyId?: number): MonthPoint[] {
   if (!data) return []
@@ -100,7 +103,7 @@ export function monthlySeries(data: AppData | null, months: number, propertyId?:
     points.push({
       key: `${start.getFullYear()}-${start.getMonth()}`,
       label: months > 6 ? `${name}/${String(start.getFullYear()).slice(2)}` : name,
-      revenue: data.payments.filter(p => p.month === month && contracts.has(p.contract_id)).reduce((sum, p) => sum + p.amount, 0),
+      revenue: data.payments.filter(p => p.month === month && contracts.has(p.contract_id)).reduce((sum, p) => sum + p.amount - p.charges, 0),
       expenses: services
         .filter(s => {
           const d = parseServerDate(s.created_at)
@@ -112,11 +115,10 @@ export function monthlySeries(data: AppData | null, months: number, propertyId?:
   return points
 }
 
-// ---------- contratos e endereços ----------
+// ---------- contratos ----------
 const inicioDoDia = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`).getTime()
 // Dias de hoje até a data; negativo se ela já passou.
 export const diasAte = (d: string) => Math.round((inicioDoDia(d) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
-export const enderecoCurto = (address: string) => address.split(' - ')[0]
 export const contratoAtivoDe = (data: AppData | null, propertyId: number) =>
   data?.contracts.filter(c => c.property_id === propertyId && c.status === 'active').sort((a, b) => a.end_date.localeCompare(b.end_date))[0]
 

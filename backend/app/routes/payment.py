@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.pagination import Page, Pagination, paginate
-from app.core.rent import due_date, today
+from app.core.rent import charges, due_date, today
 from app.core.security import get_current_user
 from app.database import get_db
 from app.models.contract import Contract
@@ -29,11 +29,14 @@ def payment_create(payment: SchemaPaymentCreate, db: Session = Depends(get_db), 
     if paid_at > today():
         raise HTTPException(status_code=400, detail="paid_at cannot be in the future")
 
+    extra = sum(charges(contract).values())
+    amount = payment.amount or contract.value + extra
     db_payment = Payment(
         landlord_id=cl.id,
         contract_id=contract.id,
         month=payment.month,
-        amount=payment.amount or contract.value,
+        amount=amount,
+        charges=min(extra, amount),
         paid_at=paid_at,
     )
     db.add(db_payment)

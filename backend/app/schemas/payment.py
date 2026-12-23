@@ -23,6 +23,7 @@ class SchemaPaymentResponse(BaseModel):
     contract_id: int
     month: date
     amount: float
+    charges: float
     paid_at: date
 
     model_config = ConfigDict(from_attributes=True)
@@ -31,12 +32,14 @@ class SchemaPaymentResponse(BaseModel):
 class SchemaRent(BaseModel):
     contract_id: int
     property_id: int
-    address: str
+    property_name: str
     client_name: str
     client_phone: Optional[str]
     month: date
     due_date: date
-    value: float
+    value: float  # total a cobrar, já com os encargos
+    charges: float
+    charges_label: Optional[str]  # "IPTU", "condomínio" ou "IPTU e condomínio"
     status: Literal["paid", "late", "open"]
     payment_id: Optional[int]
     paid_at: Optional[date]
@@ -45,7 +48,7 @@ class SchemaRent(BaseModel):
 class SchemaEndingContract(BaseModel):
     id: int
     property_id: int
-    address: str
+    property_name: str
     client_name: str
     end_date: date
 
@@ -53,12 +56,14 @@ class SchemaEndingContract(BaseModel):
 class SchemaOpenService(BaseModel):
     id: int
     name: str
-    address: str
+    property_name: str
 
 
 class SchemaVacantProperty(BaseModel):
     id: int
-    address: str
+    name: str
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SchemaDashboard(BaseModel):

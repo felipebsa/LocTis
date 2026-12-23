@@ -19,7 +19,7 @@ import {
   onlyDigits,
   parseMoney,
 } from '@/lib/format'
-import { contratoAtivoDe, diasAte, enderecoCurto, prazo, type AppData } from '@/lib/dashboard'
+import { diasAte, prazo, type AppData, type Property } from '@/lib/dashboard'
 
 // ======================================================================
 // Tipos e helpers
@@ -47,6 +47,7 @@ type FieldDef = {
   mask?: 'cpf' | 'cep' | 'phone'
   min?: number // int: valor mínimo
   max?: number // int: valor máximo
+  sugestoes?: boolean // text: sugere os condomínios já cadastrados
   minFrom?: string // date: não pode ser antes do campo indicado
 }
 
@@ -72,6 +73,21 @@ type ResourceDef = {
 }
 
 const PAGE_SIZE = 12
+
+export const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Condomínios a partir dos imóveis: nomes que só mudam em acento ou maiúscula são o mesmo.
+export type Condominio = { chave: string; nome: string; unidades: Property[] }
+export function condominiosDe(properties: Property[]): Condominio[] {
+  const grupos = new Map<string, Condominio>()
+  for (const p of properties) {
+    if (!p.condominium) continue
+    const chave = semAcento(p.condominium)
+    if (!grupos.has(chave)) grupos.set(chave, { chave, nome: p.condominium, unidades: [] })
+    grupos.get(chave)!.unidades.push(p)
+  }
+  return [...grupos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }))
+}
 
 export const labelOf = (opts: Option[], value: string) => opts.find(o => o.value === value)?.label ?? value
 const hideCpf = (cpf: string) => {
@@ -110,7 +126,7 @@ export const SERVICE_STATUS: Option[] = [
 ]
 export const ENTITY_LABEL: Record<NoteEntityType, string> = { property: 'Imóvel', client: 'Cliente', contract: 'Contrato', service: 'Serviço' }
 
-const propLabel = (lk: Lookups, id: number) => lk.properties.find(p => p.id === id)?.address ?? `Imóvel #${id}`
+const propLabel = (lk: Lookups, id: number) => lk.properties.find(p => p.id === id)?.name ?? `Imóvel #${id}`
 const clientLabel = (lk: Lookups, id: number) => lk.clients.find(c => c.id === id)?.name ?? `Cliente #${id}`
 
 // ----------------------------------------------------------------------
@@ -134,7 +150,7 @@ const KIND_EXTRAS: Record<string, FieldDef[]> = {
     { key: 'numero', label: 'Número do apartamento', type: 'text', placeholder: '101', maxLength: 10 },
     { key: 'bloco', label: 'Bloco / torre', type: 'text', placeholder: 'A', maxLength: 10 },
     { key: 'andar', label: 'Andar', type: 'int', placeholder: '10', maxLength: 3 },
-    { key: 'condominio', label: 'Condomínio (R$)', type: 'money', placeholder: '450,00' },
+    { key: 'condominio', label: 'Taxa do condomínio (R$)', type: 'money', placeholder: '450,00' },
   ],
   house: [
     { key: 'numero', label: 'Número da casa', type: 'text', placeholder: '123', maxLength: 10 },
@@ -145,18 +161,28 @@ const KIND_EXTRAS: Record<string, FieldDef[]> = {
     { key: 'andar', label: 'Andar', type: 'int', placeholder: '5', maxLength: 3 },
   ],
   warehouse: [
+    { key: 'numero', label: 'Número do galpão', type: 'text', placeholder: '3', maxLength: 10 },
     { key: 'area_m2', label: 'Área (m²)', type: 'decimal', placeholder: '850' },
     { key: 'docas', label: 'Quantidade de docas', type: 'int', placeholder: '4', maxLength: 2 },
   ],
 }
 const PROPERTY_EXTRAS_ALL: FieldDef[] = Object.values(KIND_EXTRAS).flat()
 
+// "junto" soma o valor na cobrança do mês; "dono" desconta do aluguel no imposto de renda (backend/app/core/rent.py)
+const QUEM_PAGA: Option[] = [
+  { value: 'junto', label: 'Inquilino, junto com o aluguel' },
+  { value: 'inquilino', label: 'Inquilino, direto' },
+  { value: 'dono', label: 'Eu pago' },
+]
+
 const CONTRACT_EXTRAS: FieldDef[] = [
-  { key: 'caucao', label: 'Caução (R$)', type: 'money', placeholder: '5.000,00' },
-  { key: 'iptu', label: 'IPTU mensal (R$)', type: 'money', placeholder: '180,00' },
-  { key: 'condominio', label: 'Condomínio (R$)', type: 'money', placeholder: '450,00' },
-  { key: 'taxa_administracao', label: 'Taxa de administração (%)', type: 'decimal', placeholder: '8' },
+  { key: 'iptu', label: 'IPTU por mês (R$)', type: 'money', placeholder: '180,00' },
+  { key: 'iptu_quem', label: 'Quem paga o IPTU', type: 'select', optional: true, options: QUEM_PAGA },
+  { key: 'condominio', label: 'Condomínio por mês (R$)', type: 'money', placeholder: '450,00' },
+  { key: 'condominio_quem', label: 'Quem paga o condomínio', type: 'select', optional: true, options: QUEM_PAGA },
   { key: 'dia_vencimento', label: 'Dia de vencimento do aluguel', type: 'int', placeholder: '10', maxLength: 2, min: 1, max: 31 },
+  { key: 'taxa_administracao', label: 'Taxa de administração (%)', type: 'decimal', placeholder: '8' },
+  { key: 'caucao', label: 'Caução (R$)', type: 'money', placeholder: '5.000,00' },
   {
     key: 'indice_reajuste',
     label: 'Índice de reajuste',
@@ -217,7 +243,7 @@ function describeExtras(extra: Row | null | undefined, cfg: ExtrasCfg | undefine
   for (const d of known) {
     const v = extra[d.key]
     if (v === undefined || v === null || v === '') continue
-    rows.push([d.label, d.type === 'money' ? brl(Number(v)) : d.type === 'decimal' ? String(v).replace('.', ',') : String(v)])
+    rows.push([d.label, d.type === 'money' ? brl(Number(v)) : d.type === 'decimal' ? String(v).replace('.', ',') : labelOf(d.options ?? [], String(v))])
   }
   const allKeys = new Set(cfg.allDefs.map(d => d.key))
   for (const [k, v] of Object.entries(extra)) {
@@ -240,11 +266,12 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
     title: 'Imóveis',
     subtitle: 'Onde fica, quem mora e em que situação está.',
     newLabel: 'Novo imóvel',
-    searchPlaceholder: 'Buscar por endereço ou cliente...',
+    searchPlaceholder: 'Buscar por endereço, condomínio ou cliente...',
     fields: [
       { key: 'address', label: 'Endereço', type: 'text', required: true, wide: true, placeholder: 'Rua das Flores, 123 - Centro, São Paulo/SP', maxLength: 200 },
       { key: 'cep', label: 'CEP', type: 'text', required: true, mask: 'cep', placeholder: '01001-000', maxLength: 9, hint: '8 dígitos' },
       { key: 'kind', label: 'Tipo', type: 'select', required: true, options: KIND },
+      { key: 'condominium', label: 'Condomínio ou prédio', type: 'text', wide: true, sugestoes: true, placeholder: 'Edifício Aurora', maxLength: 120, hint: 'Só se fizer parte de um. Imóveis com o mesmo nome ficam juntos.' },
       { key: 'status', label: 'Status', type: 'select', required: true, options: PROPERTY_STATUS },
     ],
     extras: {
@@ -257,14 +284,15 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       ['Endereço', r.address],
       ['CEP', r.cep ? maskCep(r.cep) : '—'],
       ['Tipo', labelOf(KIND, r.kind)],
+      ['Condomínio', r.condominium || '—'],
       ['Status', labelOf(PROPERTY_STATUS, r.status)],
     ],
-    toForm: r => ({ address: r.address, cep: maskCep(r.cep), kind: r.kind, status: r.status }),
+    toForm: r => ({ address: r.address, cep: maskCep(r.cep), kind: r.kind, condominium: r.condominium ?? '', status: r.status }),
     toPayload: v => {
       const address = v.address.trim()
       if (address.length < 5) fail('Informe o endereço completo (rua, número e cidade).')
       if (onlyDigits(v.cep).length !== 8) fail('CEP deve ter 8 dígitos. Ex.: 01001-000')
-      return { address, cep: onlyDigits(v.cep), kind: v.kind, status: v.status }
+      return { address, cep: onlyDigits(v.cep), kind: v.kind, condominium: v.condominium.trim() || null, status: v.status }
     },
   },
 
@@ -309,7 +337,7 @@ const RESOURCES: Record<ResourcePageKey, ResourceDef> = {
       { key: 'end_date', label: 'Término', type: 'date', required: true, minFrom: 'start_date' },
     ],
     extras: {
-      title: 'Opções avançadas',
+      title: 'IPTU, condomínio e outros detalhes',
       advanced: true,
       defsFor: () => CONTRACT_EXTRAS,
       allDefs: CONTRACT_EXTRAS,
@@ -387,7 +415,7 @@ export function SeloContrato({ c }: { c: Contract }) {
 }
 
 // Exportar / importar planilha Excel (Imóveis e Clientes)
-function ExcelBar({ onImported }: { onImported: () => void }) {
+export function ExcelBar({ onImported }: { onImported: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -444,7 +472,7 @@ function ExcelBar({ onImported }: { onImported: () => void }) {
   )
 }
 
-function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
+export function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <div className="painel grid min-h-64 place-content-center justify-items-center gap-4 px-6 text-center">
       <Emblema claro className="size-24" />
@@ -637,6 +665,7 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
           maxLength={f.maxLength}
           min={f.type === 'date' && f.minFrom ? values[f.minFrom] || undefined : undefined}
           autoComplete="off"
+          list={f.sugestoes ? 'condominios' : undefined}
           value={value}
           onChange={e => set(name, applyMask(f, e.target.value))}
           className="campo"
@@ -650,14 +679,14 @@ function FormField({ f, name, values, set, options }: { f: FieldDef; name: strin
   )
 }
 
-export function FormModal({ page, row, preset, lookups, onClose, onSaved }: { page: ResourcePageKey; row: Row | null; preset?: Values; lookups: Lookups; onClose: () => void; onSaved: () => void }) {
+export function FormModal({ page, row, preset, detalhes = false, lookups, onClose, onSaved }: { page: ResourcePageKey; row: Row | null; preset?: Values; detalhes?: boolean; lookups: Lookups; onClose: () => void; onSaved: () => void }) {
   const def = RESOURCES[page]
   const [values, setValues] = useState<Values>(() => {
     if (row) return { ...def.toForm(row), ...(def.extras ? extrasToForm(row.extra_data, def.extras.allDefs) : {}) }
     return { ...Object.fromEntries(def.fields.map(f => [f.key, f.type === 'select' ? f.options![0].value : ''])), ...preset }
   })
-  // "Opções avançadas" começa aberto só se o registro já tiver algum extra salvo
-  const [showAdvanced, setShowAdvanced] = useState(() => !!row && !!def.extras?.advanced && Object.keys(extrasToForm(row.extra_data, def.extras.allDefs)).length > 0)
+  // a parte opcional começa aberta se pedirem ou se o registro já tiver algum extra salvo
+  const [showAdvanced, setShowAdvanced] = useState(() => detalhes || !!row && !!def.extras?.advanced && Object.keys(extrasToForm(row.extra_data, def.extras.allDefs)).length > 0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (key: string, value: string) => setValues(prev => ({ ...prev, [key]: value }))
@@ -666,7 +695,7 @@ export function FormModal({ page, row, preset, lookups, onClose, onSaved }: { pa
     f.type === 'select'
       ? f.options!
       : f.relation === 'property'
-        ? lookups.properties.map(p => ({ value: String(p.id), label: p.address }))
+        ? lookups.properties.map(p => ({ value: String(p.id), label: p.name }))
         : lookups.clients.map(c => ({ value: String(c.id), label: c.name }))
 
   const extraDefs = def.extras?.defsFor(values) ?? []
@@ -695,6 +724,8 @@ export function FormModal({ page, row, preset, lookups, onClose, onSaved }: { pa
         <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
           {def.fields.map(f => <FormField key={f.key} f={f} name={f.key} values={values} set={set} options={f.type === 'select' || f.type === 'relation' ? optionsFor(f) : []} />)}
         </div>
+
+        <datalist id="condominios">{condominiosDe(lookups.properties).map(c => <option key={c.chave} value={c.nome} />)}</datalist>
 
         {def.extras && extraDefs.length > 0 && (
           <div className="mx-6 border-t border-linha py-4">
@@ -733,13 +764,6 @@ export function FormModal({ page, row, preset, lookups, onClose, onSaved }: { pa
 export const POR_PAGINA = 20
 
 const FILTROS: Partial<Record<ResourcePageKey, { label: string; status: string[] }[]>> = {
-  Imóveis: [
-    { label: 'Todos', status: [] },
-    { label: 'Alugados', status: ['rented'] },
-    { label: 'Vagos', status: ['available'] },
-    { label: 'Manutenção', status: ['maintenance'] },
-    { label: 'Inativos', status: ['inactive'] },
-  ],
   Contratos: [
     { label: 'Ativos', status: ['active'] },
     { label: 'Pendentes', status: ['pending'] },
@@ -747,20 +771,11 @@ const FILTROS: Partial<Record<ResourcePageKey, { label: string; status: string[]
   ],
 }
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 type Linha = { row: Row; titulo: string; sub: string; meio?: string; valor?: string; selo?: React.ReactNode; busca: string }
 
 function linhasDe(page: ResourcePageKey, data: AppData): Linha[] {
-  const imovel = (id: number) => enderecoCurto(propLabel(data, id))
-  if (page === 'Imóveis')
-    return data.properties
-      .map(p => {
-        const contrato = contratoAtivoDe(data, p.id)
-        const morador = contrato && clientLabel(data, contrato.client_id)
-        return { row: p, titulo: enderecoCurto(p.address), sub: morador ?? labelOf(KIND, p.kind), meio: labelOf(KIND, p.kind), valor: contrato && brl(contrato.value), selo: <SeloImovel status={p.status} />, busca: `${p.address} ${morador ?? ''}` }
-      })
-      .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
+  const imovel = (id: number) => propLabel(data, id)
   if (page === 'Clientes')
     return data.clients
       .map(c => {
@@ -771,7 +786,7 @@ function linhasDe(page: ResourcePageKey, data: AppData): Linha[] {
   if (page === 'Contratos')
     return [...data.contracts]
       .sort((a, b) => (a.status === 'active' ? a.end_date.localeCompare(b.end_date) : b.end_date.localeCompare(a.end_date)))
-      .map(c => ({ row: c, titulo: imovel(c.property_id), sub: clientLabel(data, c.client_id), meio: `${fmtDay(c.start_date)} a ${fmtDay(c.end_date)}`, valor: brl(c.value), selo: <SeloContrato c={c} />, busca: `${propLabel(data, c.property_id)} ${clientLabel(data, c.client_id)}` }))
+      .map(c => ({ row: c, titulo: imovel(c.property_id), sub: clientLabel(data, c.client_id), meio: `${fmtDay(c.start_date)} a ${fmtDay(c.end_date)}`, valor: brl(c.value), selo: <SeloContrato c={c} />, busca: `${propLabel(data, c.property_id)} ${data.properties.find(p => p.id === c.property_id)?.address ?? ''} ${clientLabel(data, c.client_id)}` }))
   return []
 }
 
@@ -784,20 +799,18 @@ export async function excluirRegistro(path: NoteEntityType, id: number) {
   return true
 }
 
-export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page: ResourcePageKey; data: AppData | null; openId?: number; onChanged: () => void; onImovel: (id: number) => void }) {
+export function ResourcePage({ page, data, openId, onChanged }: { page: Exclude<ResourcePageKey, 'Imóveis'>; data: AppData | null; openId?: number; onChanged: () => void }) {
   const def = RESOURCES[page]
   const filtros = FILTROS[page]
   const [search, setSearch] = useState('')
   const [filtro, setFiltro] = useState(0)
-  const [tipo, setTipo] = useState('')
   const [pagina, setPagina] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<{ row: Row | null } | null>(null)
   const [aberto, setAberto] = useState<number | null>(openId ?? null)
 
-  const registros: Row[] = !data ? [] : page === 'Clientes' ? data.clients : page === 'Contratos' ? data.contracts : page === 'Serviços' ? data.services : data.properties
+  const registros: Row[] = !data ? [] : page === 'Clientes' ? data.clients : page === 'Contratos' ? data.contracts : data.services
   const detail = registros.find(r => r.id === aberto)
-  const abrir = (row: Row) => (page === 'Imóveis' ? onImovel(row.id) : setAberto(row.id))
 
   async function remove(row: Row) {
     setError(null)
@@ -812,7 +825,7 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
   const novo = <button onClick={() => setForm({ row: null })} className="botao botao-principal"><Plus className="size-5" />{def.newLabel}</button>
   const termo = semAcento(search.trim())
   const status = filtros?.[filtro].status ?? []
-  const linhas = data ? linhasDe(page, data).filter(l => (!status.length || status.includes(l.row.status)) && (!tipo || l.row.kind === tipo) && semAcento(l.busca).includes(termo)) : []
+  const linhas = data ? linhasDe(page, data).filter(l => (!status.length || status.includes(l.row.status)) && semAcento(l.busca).includes(termo)) : []
   const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA))
   const atual = Math.min(pagina, paginas) // a última página pode sumir depois de uma exclusão
   const servicos = data?.services.filter(x => semAcento(`${x.name} ${propLabel(data, x.property_id)}`).includes(termo)) ?? []
@@ -827,7 +840,7 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
       ) : registros.length === 0 ? (
         <>
           <EmptyState title={`Nenhum registro em ${def.title.toLowerCase()} ainda`} action={novo} />
-          {(page === 'Imóveis' || page === 'Clientes') && <div className="mt-4"><ExcelBar onImported={onChanged} /></div>}
+          {page === 'Clientes' && <div className="mt-4"><ExcelBar onImported={onChanged} /></div>}
         </>
       ) : (
         <>
@@ -836,12 +849,6 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4.5 -translate-y-1/2 text-cinza" />
               <input type="search" value={search} onChange={e => { setSearch(e.target.value); setPagina(1) }} placeholder={def.searchPlaceholder} aria-label={def.searchPlaceholder} className="campo pl-10" />
             </div>
-            {page === 'Imóveis' && (
-              <select value={tipo} onChange={e => { setTipo(e.target.value); setPagina(1) }} aria-label="Tipo de imóvel" className="campo sm:w-auto">
-                <option value="">Todos os tipos</option>
-                {KIND.map(k => <option key={k.value} value={k.value}>{k.label} ({data.properties.filter(p => p.kind === k.value).length})</option>)}
-              </select>
-            )}
             {filtros && (
               <div className="flex max-w-full gap-1 overflow-x-auto" role="group" aria-label="Filtrar">
                 {filtros.map((f, i) => <button key={f.label} onClick={() => { setFiltro(i); setPagina(1) }} aria-pressed={i === filtro} className="aba">{f.label}</button>)}
@@ -857,7 +864,7 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
             <ul className="painel overflow-hidden">
               {linhas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA).map(l => (
                 <li key={l.row.id} className="linha relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-4 py-3 first:border-t-0 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
-                  <button onClick={() => abrir(l.row)} className="min-w-0 text-left after:absolute after:inset-0">
+                  <button onClick={() => setAberto(l.row.id)} className="min-w-0 text-left after:absolute after:inset-0">
                     <span className="block truncate font-semibold">{l.titulo}</span>
                     <span className="block truncate text-[14px] text-cinza">{l.sub}</span>
                   </button>
@@ -879,7 +886,7 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
           {page !== 'Serviços' && (
             <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2 text-[14px] text-cinza">
               <Pager total={linhas.length} pagina={atual} paginas={paginas} onPage={n => { setPagina(n); window.scrollTo(0, 0) }} />
-              {(page === 'Imóveis' || page === 'Clientes') && <ExcelBar onImported={onChanged} />}
+              {page === 'Clientes' && <ExcelBar onImported={onChanged} />}
             </div>
           )}
         </>
@@ -888,7 +895,7 @@ export function ResourcePage({ page, data, openId, onChanged, onImovel }: { page
       {form && data && <FormModal page={page} row={form.row} lookups={data} onClose={() => setForm(null)} onSaved={() => { setForm(null); setAberto(null); onChanged() }} />}
 
       {detail && data && !form && (
-        <Modal title={page === 'Contratos' ? enderecoCurto(propLabel(data, detail.property_id)) : detail.name} onClose={() => setAberto(null)}>
+        <Modal title={page === 'Contratos' ? propLabel(data, detail.property_id) : detail.name} onClose={() => setAberto(null)}>
           <dl className="grid gap-x-6 px-6 pb-3 sm:grid-cols-2">
             {[...def.details(detail, data), ...describeExtras(detail.extra_data, def.extras, def.toForm(detail))].map(([label, value]) => (
               <div key={label} className="border-t border-linha py-3">
