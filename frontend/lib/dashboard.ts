@@ -80,10 +80,13 @@ export function useAppData(enabled: boolean, refreshKey: unknown = 0) {
 }
 
 // ---------- contagens e vencimentos ----------
+// Ativo e ainda não terminado: o status não muda sozinho no backend quando a data passa. O último dia conta.
+export const emVigor = (c: Contract) => c.status === 'active' && new Date(c.end_date).getTime() + 86_400_000 > Date.now()
+
 const EXPIRING_WINDOW_DAYS = 60
 
 export function summarize(data: AppData | null) {
-  const activeContracts = data?.contracts.filter(c => c.status === 'active') ?? []
+  const activeContracts = data?.contracts.filter(emVigor) ?? []
   const now = Date.now()
   const expiring = activeContracts
     .map(c => ({ id: c.id, end_date: c.end_date, daysLeft: Math.ceil((new Date(c.end_date).getTime() - now) / 86_400_000) }))

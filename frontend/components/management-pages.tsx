@@ -6,7 +6,7 @@ import { FinanceChart } from '@/components/finance-chart'
 import { Emblema, Erro, Titulo } from '@/components/marca'
 import { NotesPage, PROPERTY_STATUS, ResourcePage } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
-import { enderecoCurto, monthlySeries, useAppData, type AppData } from '@/lib/dashboard'
+import { emVigor, enderecoCurto, monthlySeries, useAppData, type AppData } from '@/lib/dashboard'
 import { brl } from '@/lib/format'
 
 type PageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços' | 'Notas' | 'Relatórios' | 'Configurações'
@@ -34,7 +34,7 @@ function ReportsPage() {
 
   const revenue = series.reduce((sum, p) => sum + p.revenue, 0)
   const expenses = series.reduce((sum, p) => sum + p.expenses, 0)
-  const activeContracts = data?.contracts.filter(c => c.status === 'active' && (!pid || c.property_id === pid)).length ?? 0
+  const activeContracts = data?.contracts.filter(c => emVigor(c) && (!pid || c.property_id === pid)).length ?? 0
   const openServicesValue =
     data?.services.filter(s => (s.status === 'pending' || s.status === 'in_progress') && (!pid || s.property_id === pid)).reduce((sum, s) => sum + s.value, 0) ?? 0
 

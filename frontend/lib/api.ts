@@ -28,6 +28,7 @@ export class ApiError extends Error {
 // O backend responde `detail` em inglês; traduzimos as mensagens conhecidas.
 const TRANSLATIONS: Record<string, string> = {
   'Invalid credentials': 'E-mail ou senha incorretos',
+  'Too many login attempts': 'Muitas tentativas de login. Espere 15 minutos e tente de novo.',
   'Email already registered': 'Este e-mail já está cadastrado',
   'CPF already registered for this landlord': 'Já existe um cliente com este CPF',
   'Property not found': 'Imóvel não encontrado',
@@ -39,6 +40,8 @@ const TRANSLATIONS: Record<string, string> = {
   'not exist this client id': 'Cliente inválido',
   'Property has contracts or services linked to it': 'Este imóvel tem contratos ou serviços vinculados. Remova-os antes de excluir.',
   'Client has contracts linked to it': 'Este cliente tem contratos vinculados. Remova-os antes de excluir.',
+  'An active contract cannot have an end_date in the past': 'Este contrato já terminou. Mude o status para Vencido ou Encerrado.',
+  'Property already has an active contract in this period': 'Este imóvel já tem um contrato ativo nesse período.',
   'Invalid data: end_date must be greater than start_date and value must be greater than zero.':
     'A data de término deve ser depois do início e o valor deve ser maior que zero.',
 }
@@ -46,7 +49,7 @@ const TRANSLATIONS: Record<string, string> = {
 // Regras do cadastro (422): o Pydantic responde em inglês, com o nome do campo em `loc`.
 const CAMPOS: Record<string, string> = {
   email: 'Confira o e-mail. Ele precisa ser como nome@exemplo.com',
-  password: 'A senha precisa ter de 8 a 72 caracteres',
+  password: 'A senha precisa ter de 8 a 72 caracteres (letras com acento contam em dobro)',
 }
 
 function errorMessage(detail: unknown): string {

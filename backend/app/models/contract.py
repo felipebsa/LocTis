@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from datetime import datetime
-from sqlalchemy import func, ForeignKey, Enum as SQLEnum, CheckConstraint
+from decimal import Decimal
+from sqlalchemy import func, ForeignKey, Numeric, Enum as SQLEnum, CheckConstraint
 from app.core.enums import ContractStatus
 from sqlalchemy.dialects.postgresql import JSONB
 from typing import Optional
@@ -13,7 +14,7 @@ class Contract(Base):
     landlord_id: Mapped[int] = mapped_column(ForeignKey("landlords.id"))
     property_id: Mapped[int] = mapped_column(ForeignKey("properties.id"))
     client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
-    value: Mapped[float] = mapped_column()
+    value: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     start_date: Mapped[datetime] = mapped_column()
     end_date: Mapped[datetime] = mapped_column()
     status: Mapped[ContractStatus] = mapped_column(SQLEnum(ContractStatus)) #enum

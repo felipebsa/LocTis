@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from app.database import get_db
@@ -15,6 +16,27 @@ from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/contract", tags=["contracts"])
 
+BRASILIA = timezone(timedelta(hours=-3))  # o servidor roda em UTC, e o dia vira antes lá
+
+def check_active_contract(db: Session, landlord_id: int, property_id: int, start_date: datetime, end_date: datetime, contract_id: Optional[int] = None):
+    """Um contrato ativo não pode já ter terminado nem dividir o período com outro ativo do mesmo imóvel."""
+    if end_date.date() < datetime.now(BRASILIA).date():
+        raise HTTPException(status_code=400, detail="An active contract cannot have an end_date in the past")
+
+    # trava o imóvel até o commit: dois cadastros simultâneos não passam juntos pela conferência
+    db.execute(select(Property.id).where(and_(Property.id == property_id, Property.landlord_id == landlord_id)).with_for_update())
+    query = select(Contract.id).where(and_(
+        Contract.landlord_id == landlord_id,
+        Contract.property_id == property_id,
+        Contract.status == ContractStatus.ACTIVE,
+        Contract.start_date < end_date,
+        Contract.end_date > start_date,
+    ))
+    if contract_id is not None:
+        query = query.where(Contract.id != contract_id)
+    if db.execute(query.limit(1)).scalar_one_or_none() is not None:
+        raise HTTPException(status_code=409, detail="Property already has an active contract in this period")
+
 @router.post("/register", status_code=201, response_model=SchemaContractResponse)
 def contract_create(contract: SchemaContractCreate, db: Session = Depends(get_db), cl=Depends(get_current_user)):
     query_p = select(Property).where(and_(Property.id==contract.property_id, Property.landlord_id==cl.id))
@@ -26,6 +48,9 @@ def contract_create(contract: SchemaContractCreate, db: Session = Depends(get_db
     get_query_c = db.execute(query_c).scalar_one_or_none()
     if get_query_c is None:
         raise HTTPException(status_code=404, detail="not exist this client id")
+
+    if contract.status == ContractStatus.ACTIVE:
+        check_active_contract(db, cl.id, contract.property_id, contract.start_date, contract.end_date)
 
     db_contract = Contract(
         landlord_id = cl.id,
@@ -109,6 +134,9 @@ def update_by_put_contract(id: int, contract: SchemaContractUpdate, db: Session 
     if get_query_c is None:
         raise HTTPException(status_code=404, detail="not exist this client id")
 
+    if contract.status == ContractStatus.ACTIVE:
+        check_active_contract(db, cl.id, contract.property_id, contract.start_date, contract.end_date, id)
+
     db_contract.property_id = contract.property_id
     db_contract.client_id = contract.client_id
     db_contract.value = contract.value
@@ -130,6 +158,8 @@ def update_status_patch_contract(id: int, contract: SchemaContractStatus, db: Se
     db_contract = db.execute(query).scalar_one_or_none()
     if not db_contract:
         raise HTTPException(status_code=404, detail="Contract not found")
+    if contract.status == ContractStatus.ACTIVE:
+        check_active_contract(db, cl.id, db_contract.property_id, db_contract.start_date, db_contract.end_date, id)
     db_contract.status = contract.status
     db.commit()
     db.refresh(db_contract)

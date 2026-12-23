@@ -108,3 +108,11 @@ def test_update_service_put_other_landlord_property(auth_headers, auth_headers_o
     }, headers=auth_headers_other).json()
     response = client.put(f"/service/update/put/{created['id']}", json=service_payload(foreign["id"]), headers=auth_headers)
     assert response.status_code == 404
+
+def test_service_rejects_negative_value(auth_headers, created_property):
+    response = client.post("/service/register", json=service_payload(created_property["id"], value=-50), headers=auth_headers)
+    assert response.status_code == 422
+    created = client.post("/service/register", json=service_payload(created_property["id"], value=0), headers=auth_headers)
+    assert created.status_code == 201
+    response = client.put(f"/service/update/put/{created.json()['id']}", json=service_payload(created_property["id"], value=-1), headers=auth_headers)
+    assert response.status_code == 422

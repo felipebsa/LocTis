@@ -1,19 +1,20 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from app.core.enums import ServiceStatus
+from app.core.money import MoneyInput
 
 class SchemaServiceCreate(BaseModel):
     property_id: int
     name: str
     description: str
-    value: float
+    value: MoneyInput = Field(ge=0)
     status: ServiceStatus
 
 class SchemaServiceUpdate(BaseModel):
     property_id: int
     name: str
     description: str
-    value: float
+    value: MoneyInput = Field(ge=0)
     status: ServiceStatus
 
 class SchemaServiceStatus(BaseModel):
@@ -25,7 +26,7 @@ class SchemaServiceResponse(BaseModel):
     property_id: int
     name: str
     description: str
-    value: float
+    value: float  # número no JSON; um Decimal viraria texto
     status: ServiceStatus
     created_at: datetime
 

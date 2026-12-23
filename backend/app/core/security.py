@@ -14,7 +14,13 @@ from sqlalchemy import select
 load_dotenv()
 
 
-SECRET_KEY = os.getenv("SECRET_KEY")
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+# Com a chave vazia ou curta, qualquer pessoa consegue criar um token válido
+if len(SECRET_KEY) < 32:
+    raise RuntimeError(
+        "SECRET_KEY precisa ter pelo menos 32 caracteres. "
+        'Gere uma com: python -c "import secrets; print(secrets.token_hex(32))"'
+    )
 ALGORITHM = os.getenv("ALGORITHM")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("TOKEN_EXPIRED"))
 
