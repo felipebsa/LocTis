@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import ServiceStatus
 from app.models.board import BoardColumn
+from app.models.landlord import Landlord
 
 DEFAULT_COLUMNS = [
     ("Pendente", ServiceStatus.PENDING),
@@ -16,6 +17,13 @@ def add_default_columns(db: Session, landlord_id: int) -> list[BoardColumn]:
     columns = [BoardColumn(landlord_id=landlord_id, name=name, status=status, position=i) for i, (name, status) in enumerate(DEFAULT_COLUMNS)]
     db.add_all(columns)
     return columns
+
+
+def lock_board(db: Session, landlord_id: int):
+    """Uma mudança no quadro por vez. Sem isso, duas exclusões simultâneas poderiam apagar as duas últimas colunas
+    de um status, ou um cartão poderia entrar em uma coluna que está sendo excluída.
+    """
+    db.execute(select(Landlord.id).where(Landlord.id == landlord_id).with_for_update())
 
 
 def column_for(db: Session, landlord_id: int, status: ServiceStatus) -> BoardColumn:

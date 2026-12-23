@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import select, and_
 from app.schemas.service import SchemaServiceCreate, SchemaServiceResponse, SchemaServiceUpdate, SchemaServiceStatus
-from app.core.board import column_for
+from app.core.board import column_for, lock_board
 from app.models.board import BoardColumn
 from app.models.property import Property
 from app.models.service import Service
@@ -38,6 +38,7 @@ def place(db_service: Service, column: BoardColumn):
 
 @router.post("/register", status_code=201, response_model=SchemaServiceResponse)
 def service_create(service: SchemaServiceCreate, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    lock_board(db, cl.id)
     check_property(db, cl.id, service.property_id)
     column = target_column(db, cl.id, service)
     db_service = Service(
@@ -102,6 +103,7 @@ def delete_service(id: int, db: Session = Depends(get_db), cl=Depends(get_curren
 
 @router.put("/update/put/{id}", response_model=SchemaServiceResponse)
 def update_service_by_put(id: int, service: SchemaServiceUpdate, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    lock_board(db, cl.id)
     query = select(Service).where(and_(Service.id == id, Service.landlord_id==cl.id))
     db_service = db.execute(query).scalar_one_or_none()
     if not db_service:
@@ -123,6 +125,7 @@ def update_service_by_put(id: int, service: SchemaServiceUpdate, db: Session = D
 
 @router.patch("/update/patch/{id}", response_model=SchemaServiceResponse)
 def update_status_patch_service(id: int, service: SchemaServiceStatus, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    lock_board(db, cl.id)
     query = select(Service).where(and_(Service.id == id, Service.landlord_id==cl.id))
     db_service = db.execute(query).scalar_one_or_none()
     if not db_service:

@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, case, select, update
 from sqlalchemy.orm import Session
 
+from app.core.board import lock_board
 from app.core.enums import ServiceStatus
 from app.core.security import get_current_user
 from app.database import get_db
 from app.models.board import BoardColumn
-from app.models.landlord import Landlord
 from app.models.service import Service
 from app.schemas.board import SchemaCardMove, SchemaColumnCreate, SchemaColumnOrder, SchemaColumnResponse, SchemaColumnUpdate
 from app.schemas.service import SchemaServiceResponse
@@ -25,11 +25,6 @@ def own_column(db: Session, landlord_id: int, column_id: int) -> BoardColumn:
     if column is None:
         raise HTTPException(status_code=404, detail="Column not found")
     return column
-
-
-def lock_board(db: Session, landlord_id: int):
-    """Uma mudança de colunas por vez: sem isso, duas exclusões simultâneas poderiam apagar as duas últimas de um status."""
-    db.execute(select(Landlord.id).where(Landlord.id == landlord_id).with_for_update())
 
 
 def other_column(db: Session, column: BoardColumn) -> BoardColumn:
@@ -109,6 +104,7 @@ def sort_column(id: int, db: Session = Depends(get_db), cl=Depends(get_current_u
 
 @router.patch("/cards/{id}", response_model=SchemaServiceResponse)
 def move_card(id: int, body: SchemaCardMove, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    lock_board(db, cl.id)
     column = own_column(db, cl.id, body.column_id)
     card = db.execute(select(Service).where(and_(Service.id == id, Service.landlord_id == cl.id))).scalar_one_or_none()
     if card is None:

@@ -4,6 +4,7 @@ from app.core.environment import PRODUCTION
 from app.core.request_queue import RequestQueue
 from app.database import Base, engine
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import DataError
@@ -46,6 +47,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# diz o campo e o motivo, sem devolver o valor recebido: infinito e NaN nem cabem em um JSON
+@app.exception_handler(RequestValidationError)
+def invalid_request(request, error):
+    return JSONResponse({"detail": [{key: e[key] for key in ("type", "loc", "msg")} for e in error.errors()]}, 422)
 
 # valor que não cabe na coluna, como um id com 20 dígitos
 @app.exception_handler(DataError)

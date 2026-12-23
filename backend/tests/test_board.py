@@ -126,3 +126,19 @@ def test_next_anniversary():
     assert next_anniversary(contract, date(2024, 3, 1)) == date(2025, 2, 28)
     assert next_anniversary(contract, date(2025, 3, 1)) == date(2026, 2, 28)
     assert next_anniversary(contract, date(2026, 3, 1)) is None  # o contrato acaba nesse dia
+
+
+def test_cards_and_deleted_column_at_the_same_time(auth_headers):
+    from concurrent.futures import ThreadPoolExecutor
+    codes = set()
+    with ThreadPoolExecutor(3) as pool:
+        for i in range(15):
+            column = client.post("/board/columns", json={"name": f"Coluna {i}", "status": "pending"}, headers=auth_headers).json()["id"]
+            card = client.post("/service/register", json={"name": "Pintura"}, headers=auth_headers).json()["id"]
+            calls = [
+                pool.submit(client.patch, f"/board/cards/{card}", json={"column_id": column}, headers=auth_headers),
+                pool.submit(client.post, "/service/register", json={"name": "Reboco", "column_id": column}, headers=auth_headers),
+                pool.submit(client.delete, f"/board/columns/{column}", headers=auth_headers),
+            ]
+            codes |= {c.result().status_code for c in calls}
+    assert codes <= {200, 201, 204, 404}  # quem chega depois da exclusão não acha a coluna

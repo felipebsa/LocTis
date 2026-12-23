@@ -190,3 +190,14 @@ def test_delete_account_removes_only_its_own_data(auth_headers, auth_headers_oth
     with SessionTest() as db:
         rows = {m.__name__: db.execute(select(func.count()).select_from(m)).scalar_one() for m in (Landlord, client_model.Client, board.BoardColumn, contract.Contract, note.Note, payment.Payment, property_model.Property, service.Service)}
     assert rows == {"Landlord": 1, "Client": 1, "BoardColumn": 4, "Contract": 0, "Note": 0, "Payment": 0, "Property": 0, "Service": 0}
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/service/register", '{"name": "Pintura", "value": NaN}'),
+    ("/service/register", '{"name": "Pintura", "value": 1e999}'),
+    ("/property/register", '{"address": "Rua A, 1", "cep": "01001000", "kind": "house", "status": "available", "extra_data": {"iptu": -Infinity}}'),
+])
+def test_infinite_numbers_are_refused(auth_headers, path, body):
+    response = client.post(path, content=body, headers=auth_headers | {"Content-Type": "application/json"})
+    assert response.status_code == 422
+    assert set(response.json()["detail"][0]) == {"type", "loc", "msg"}
