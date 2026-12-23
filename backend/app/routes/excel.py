@@ -100,7 +100,7 @@ def export_xlsx(db: Session = Depends(get_db), cl=Depends(get_current_user)):
                  c.value, c.start_date.date(), c.end_date.date(), CONTRACT_STATUS_LABEL[c.status]] for c in contracts])
     _add_sheet(wb, "Serviços", ["Imóvel", "Nome", "Descrição", "Valor", "Status"],
                [[prop_by_id.get(s.property_id), s.name, s.description, s.value, SERVICE_STATUS_LABEL[s.status]] for s in services])
-    return _xlsx_response(wb, "loctis-dados.xlsx")
+    return _xlsx_response(wb, "nidaris-dados.xlsx")
 
 
 @router.get("/template")
@@ -124,7 +124,7 @@ def import_template(cl=Depends(get_current_user)):
     ]:
         ws.append([line])
     ws.column_dimensions["A"].width = 90
-    return _xlsx_response(wb, "loctis-modelo-importacao.xlsx")
+    return _xlsx_response(wb, "nidaris-modelo-importacao.xlsx")
 
 
 def _text(value) -> str:
@@ -214,7 +214,7 @@ def _find_header(ws):
 async def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """
     Importa clientes e imóveis lendo as colunas pelo nome do cabeçalho, em qualquer aba.
-    Funciona com o modelo do LocTis (abas Clientes / Imóveis) e com planilhas de locação
+    Funciona com o modelo do Nidaris (abas Clientes / Imóveis) e com planilhas de locação
     onde cada linha tem imóvel + locatário (Endereços, Nome Locatários, CPF/CNPJ, Valor Aluguel, IPTU).
     Linhas inválidas viram erro e não impedem as outras. Importar de novo não duplica nada.
     """
