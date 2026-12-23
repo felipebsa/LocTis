@@ -10,7 +10,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    landlord = db.query(Landlord).filter(Landlord.email == form_data.username).first()
+    # EmailStr stores the domain in lowercase, so accept it typed in any case here too
+    user, at, domain = form_data.username.strip().rpartition("@")
+    emails = [form_data.username, f"{user}{at}{domain.lower()}"]
+    landlord = db.query(Landlord).filter(Landlord.email.in_(emails)).first()
 
     if not landlord or not verify_password(form_data.password, landlord.password_hash):
         raise HTTPException(status_code=401, detail=("Invalid credentials"))
