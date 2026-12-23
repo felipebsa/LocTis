@@ -7,10 +7,13 @@ const IMOVEIS = [
   { nome: 'Sala Centro', fachada: 2, est: ['vence', 'Vence em 18 dias'] }, { nome: 'Casa da Vila', fachada: 3, est: ['vago', 'Vago'] }, { nome: 'Rua do Sol, 48', fachada: 4, est: ['ok', 'Alugado'] }];
 // ===== A página contada pela rolagem =====
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, liso = t => t * t * (3 - 2 * t), trecho = (v, a, b) => lim((v - a) / (b - a));
+// Rolagem por cenas só em aparelhos de toque; com mouse ou trackpad a página rola livre.
+const toque = matchMedia('(pointer: coarse)').matches, porCena = toque && !calmo;
 const rolagem = calmo ? null : new Lenis({ lerp: .11, anchors: false });
 document.addEventListener('click', ev => {
   const a = ev.target.closest('.pag a[href^="#"]'), e = a && document.getElementById(a.hash.slice(1)); if (!e) return;
-  ev.preventDefault(); const y = e.getBoundingClientRect().top + scrollY, i = paradas.findIndex(p => p.y >= y - 2); calmo ? scrollTo(0, paradas[i].y) : ir(i, 1.6);
+  ev.preventDefault(); const y = e.getBoundingClientRect().top + scrollY;
+  if (porCena) ir(paradas.findIndex(p => p.y >= y - 2), 1.6); else rolagem ? rolagem.scrollTo(y, { duration: 1.6 }) : scrollTo(0, y);
 });
 // A rua: x é a posição da casa no desenho, topo é onde o passarinho pousa, fins são os meses em que cada contrato acaba.
 const RUA = [
@@ -87,7 +90,7 @@ function porDentro(p) {
   $('#janela').style.transform = e < 1 ? `translateY(${(1 - e) * 10}vh) rotateX(${(1 - e) * 34}deg) scale(${mix(.8, 1, e)})` : '';
   if (n !== telaAtual && !(saltando() && telaAtual >= 0)) { telaAtual = n; NOMES.forEach((x, i) => { x.classList.toggle('on', i === n); }); ICO.forEach((x, i) => x.classList.toggle('on', i === n)); $('#tela').innerHTML = `<h3>${TELAS[n][0]}</h3><div>${TELAS[n][1]()}</div>`; }
 }
-NOMES.forEach((x, i) => x.firstElementChild.addEventListener('click', () => calmo ? scrollTo(0, paradas[6 + i].y) : ir(6 + i)));
+NOMES.forEach((x, i) => x.firstElementChild.addEventListener('click', () => { if (porCena) return ir(6 + i); const y = toque ? paradas[6 + i].y : $('#recursos').offsetTop + (.25 + 4.25 * (i + .4) / 6) * vh; rolagem ? rolagem.scrollTo(y) : scrollTo(0, y); }));
 // ----- azulejo: a parede se fecha em diagonal e vira o fundo do fim
 let ladr = [];
 function azulejo() {
@@ -155,7 +158,7 @@ const MAPA = {
   azul: [[0, 0], [.5, 1]], ninho: [[0, 0], [.9, 1.4]]
 };
 function noMapa(m, s) {
-  if (s <= 0) return s; const f = m[m.length - 1]; if (s >= f[0]) return f[1] + s - f[0];
+  if (!toque || s <= 0) return s; const f = m[m.length - 1]; if (s >= f[0]) return f[1] + s - f[0];
   const i = m.findIndex(x => s < x[0]); return mix(m[i - 1][1], m[i][1], trecho(s, m[i - 1][0], m[i][0]));
 }
 const GATILHO = .18, RAPIDO = .35; // parte do caminho que dispara a cena; velocidade de um toque rápido, em px/ms
@@ -169,7 +172,7 @@ function medeParadas() {
   const porta = u => u < .6 ? .38 * liso(u / .6) : .38 + .62 * macio((u - .6) / .4);
   paradas = [p(0), p(t.cena + .5 * vh, 1.3), ...[1, 1.5, 2, 2.5].map(s => p(t.cena + s * vh)), p(t.recursos + .3 * vh, 2.2, porta), ...[1, 2, 3, 4, 5].map(i => p(t.recursos + (.3 + i * .35) * vh, .7)), p(livreDe, 1)];
   if (livreAte > livreDe + 4) paradas.push(p(livreAte, .7)); paradas.push(p(t.ninho + .9 * vh, 2.4, liso)); if (fim > t.ninho + .9 * vh + 4) paradas.push(p(fim, .6));
-  if (parada >= 0 && !viagem && !dedo && mexeuEm && !calmo) scrollTo(0, paradas[Math.min(parada, paradas.length - 1)].y);
+  if (parada >= 0 && !viagem && !dedo && mexeuEm && porCena) scrollTo(0, paradas[Math.min(parada, paradas.length - 1)].y);
 }
 const seguinte = (y, s) => s > 0 ? paradas.findIndex(p => p.y > y + 2) : paradas.findLastIndex(p => p.y < y - 2);
 // O trecho livre fica com a rolagem normal do aparelho.
@@ -192,7 +195,7 @@ function conduz(agora, dt) {
     return;
   }
   const y = scrollY; if (Math.abs(y - ultY) > .6) { sentido = Math.sign(y - ultY); ultY = y; mexeuEm = agora; parada = -1; }
-  // Parou no meio por outro caminho (barra de rolagem, inércia do trecho livre): termina a cena.
+  // Parou no meio por outro caminho (inércia do trecho livre): termina a cena.
   if (parada >= 0 || dedo || agora - mexeuEm < 350 || rolagem?.isScrolling === 'smooth') return;
   const perto = paradas.findIndex(p => Math.abs(p.y - y) <= 2); if (perto >= 0) { parada = perto; return; }
   if (y > livreDe && y < livreAte) return;
@@ -203,7 +206,7 @@ function avanca(s) { // um gesto, uma cena; o sentido contrário interrompe na h
   if (viagem && viagem.s === s) { if (viagem.t < .65) return false; ir(viagem.i + s); return true; }
   ir(seguinte(yAgora(), s)); return true;
 }
-if (!calmo) {
+if (porCena) {
   const naPagina = () => ativa, op = { passive: false, capture: true };
   addEventListener('touchstart', ev => {
     if (!naPagina()) return; const t = ev.touches[0];
@@ -226,25 +229,6 @@ if (!calmo) {
     ir(paradas.reduce((m, p, i) => Math.abs(p.y - g.base) < Math.abs(paradas[m].y - g.base) ? i : m, 0));
   };
   addEventListener('touchend', solta, true); addEventListener('touchcancel', solta, true);
-  // Roda e trackpad: a sobra de inércia de um gesto vem sempre diminuindo e não conta como gesto novo.
-  let ult = 0, antes = 0, sAntes = 0, soma = 0, sobra = false;
-  addEventListener('wheel', ev => {
-    if (!naPagina() || ev.ctrlKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
-    const d = ev.deltaY * (ev.deltaMode === 1 ? 34 : ev.deltaMode === 2 ? vh : 1), a = Math.abs(d), s = Math.sign(d); if (!s) return;
-    const novo = ev.timeStamp - ult > 140 || s !== sAntes || (a > 14 && a > antes * 1.3) || (a >= 50 && a === antes);
-    if (novo) { if (ev.timeStamp - ult > 140 || s !== sAntes) soma = 0; sobra = false; } ult = ev.timeStamp; antes = a; sAntes = s;
-    if (!viagem && !sobra && !porCenas(scrollY, s)) return;
-    ev.preventDefault(); ev.stopPropagation(); if (sobra) return;
-    if (viagem) { if (viagem.s !== s || novo) sobra = avanca(s); return; }
-    soma += d; if (Math.abs(soma) >= gatilho(scrollY, s)) { soma = 0; sobra = true; ir(seguinte(scrollY, s)); } else scrollTo(0, scrollY + d);
-  }, op);
-  addEventListener('keydown', ev => {
-    if (!naPagina() || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('input,select,textarea,dialog')) return;
-    if (ev.key === ' ' && ev.target.closest('button,a')) return;
-    if (ev.key === 'Home' || ev.key === 'End') { ev.preventDefault(); return ir(ev.key === 'Home' ? 0 : paradas.length - 1, 1.6); }
-    const s = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ' ': ev.shiftKey ? -1 : 1 }[ev.key]; if (!s || (!viagem && !porCenas(scrollY, s))) return;
-    ev.preventDefault(); avanca(s);
-  });
 }
 // ----- um só laço para a página
 let antesT = 0, yS = scrollY, yA = scrollY, ativa = false, topos = {};
@@ -254,7 +238,7 @@ function mede() {
 }
 function quadro(agora) {
   if (!ativa) return; const dt = Math.min(.05, (agora - antesT) / 1000 || .016); antesT = agora; rolagem?.raf(agora);
-  if (!calmo) conduz(agora, dt);
+  if (porCena) conduz(agora, dt);
   const y = viagem ? viagem.y : scrollY; yS = calmo || viagem || Math.abs(y - yS) > vh * 3 ? y : mix(y, yS, Math.exp(-dt * 14)); if (Math.abs(y - yS) < .3) yS = y;
   const de = id => noMapa(MAPA[id], (yS - topos[id]) / vh), pc = de('cena'), pr = de('recursos'), pa = de('azul'), pn = de('ninho');
   if (pc < 7.6) cena(Math.max(0, pc)); if (pr > -1.1 && pr < 5.7) porDentro(pr); if (pa > -1.1 && pa < 2.2) parede(pa); if (pn > -1.1) ninhoFecha(pn);
