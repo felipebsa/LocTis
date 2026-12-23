@@ -1,7 +1,9 @@
 from io import BytesIO
 
+import pytest
 from openpyxl import Workbook, load_workbook
 
+from app.routes.excel import _money
 from tests.conftest import client
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -130,3 +132,13 @@ def test_import_rejects_non_excel(auth_headers):
 def test_import_requires_known_sheet(auth_headers):
     response = upload(make_xlsx({"Planilha1": [["a"]]}), auth_headers)
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("cell, expected", [
+    (1500, 1500), (49.12, 49.12),
+    ("1.500", 1500), ("R$ 1.500", 1500), ("1.234.567", 1234567), ("1.500,00", 1500), ("1500,5", 1500.5), ("850", 850),
+    ("1500.50", 1500.5), ("1,500.00", 1500), ("1.5", 1.5),
+    ("-", None), ("", None), ("a combinar", None),
+])
+def test_money_from_spreadsheet(cell, expected):
+    assert _money(cell) == expected

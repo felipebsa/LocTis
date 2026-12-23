@@ -148,14 +148,18 @@ def _key(value) -> str:
 
 
 def _money(value):
-    """Número da planilha ou texto tipo '1.200,50'. '-' e vazio viram None."""
+    """Número da planilha ou texto tipo '1.200,50' ou '1.200'. '-' e vazio viram None."""
     if isinstance(value, (int, float)):
         return float(value)
     v = _text(value).replace("R$", "").strip()
     if not v or v.strip("- ") == "":
         return None
+    if v.rfind(".") > v.rfind(",") and not re.fullmatch(r"\d{1,3}(\.\d{3})+", v):
+        v = v.replace(",", "")  # ponto decimal: '1200.50' ou '1,200.50'
+    else:
+        v = v.replace(".", "").replace(",", ".")  # ponto de milhar: '1.200' ou '1.200,50'
     try:
-        return float(v.replace(".", "").replace(",", ".")) if "," in v else float(v)
+        return float(v)
     except ValueError:
         return None
 
@@ -211,14 +215,15 @@ def _find_header(ws):
 
 
 @router.post("/import")
-async def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=Depends(get_current_user)):
+def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """
     Importa clientes e imóveis lendo as colunas pelo nome do cabeçalho, em qualquer aba.
     Funciona com o modelo do Nidaris (abas Clientes / Imóveis) e com planilhas de locação
     onde cada linha tem imóvel + locatário (Endereços, Nome Locatários, CPF/CNPJ, Valor Aluguel, IPTU).
     Linhas inválidas viram erro e não impedem as outras. Importar de novo não duplica nada.
     """
-    content = await file.read()
+    # rota sem async: ler a planilha é trabalho pesado, então roda em outra thread e não trava as demais requisições
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Arquivo maior que 5 MB")
     try:
