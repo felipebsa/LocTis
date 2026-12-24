@@ -14,12 +14,13 @@ import { Emblema, Erro, Logo } from '@/components/marca'
 import { Modal } from '@/components/modal'
 import { FormModal, type ResourcePageKey } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
+import type { Shelf } from '@/lib/api'
 import { acompanharAparencia } from '@/lib/aparencia'
 import { useAppData } from '@/lib/dashboard'
 import { esquecer, lembrar } from '@/lib/guardado'
 import { NAV, PainelProvider, type Ficha, type Pagina } from '@/lib/painel'
 import { SITE_URL } from '@/lib/site'
-import { Building2, Ellipsis, FileText, LogOut, Plus, Search, Settings, StickyNote, User, Wrench, type LucideIcon } from 'lucide-react'
+import { Archive, Building2, Ellipsis, FileText, LogOut, Plus, Search, Settings, StickyNote, Trash2, User, Wrench, type LucideIcon } from 'lucide-react'
 
 const NOVOS: { page: ResourcePageKey; label: string; icon: LucideIcon }[] = [
   { page: 'Imóveis', label: 'Imóvel', icon: Building2 },
@@ -147,6 +148,26 @@ function useHistorico() {
   }
 }
 
+// Lixeira e Arquivados moram em Configurações (no celular, dentro de Mais): o ícone de lá reage quando algo chega.
+function IconeDestino({ padrao: Padrao, className }: { padrao: LucideIcon; className: string }) {
+  const [chegou, setChegou] = useState<Shelf | null>(null)
+  useEffect(() => {
+    let relogio: ReturnType<typeof setTimeout>
+    const mostrar = (e: Event) => {
+      setChegou((e as CustomEvent<Shelf>).detail)
+      clearTimeout(relogio)
+      relogio = setTimeout(() => setChegou(null), 1100)
+    }
+    window.addEventListener('nidaris-guardou', mostrar)
+    return () => {
+      window.removeEventListener('nidaris-guardou', mostrar)
+      clearTimeout(relogio)
+    }
+  }, [])
+  const Icone = chegou === 'trash' ? Trash2 : chegou === 'archive' ? Archive : Padrao
+  return <span data-destino className="grid shrink-0"><Icone key={chegou ?? ''} className={`${className} ${chegou ? 'chegou text-destaque' : ''}`} strokeWidth={1.9} /></span>
+}
+
 function Painel() {
   const { user, logout } = useAuth()
   const { lugar, ir, abrir, voltar, fechar } = useHistorico()
@@ -198,7 +219,7 @@ function Painel() {
   const naBarra = menu.slice(0, 3)
   const item = (label: Pagina, Icon: LucideIcon) => (
     <button key={label} onClick={() => painel.ir(label)} aria-current={label === current ? 'page' : undefined} className="flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-cinza transition-colors hover:bg-suave aria-[current]:bg-suave aria-[current]:font-semibold aria-[current]:text-tinta max-lg:min-h-12">
-      <Icon className="size-4.5 shrink-0" strokeWidth={1.9} />{label}
+      {label === 'Configurações' ? <IconeDestino padrao={Icon} className="size-4.5" /> : <Icon className="size-4.5 shrink-0" strokeWidth={1.9} />}{label}
     </button>
   )
   const conta = (
@@ -213,7 +234,7 @@ function Painel() {
     </>
   )
   const aba = (label: string, Icon: LucideIcon, ativa: boolean, go: () => void) => (
-    <button key={label} onClick={go} aria-current={ativa ? 'page' : undefined} className="grid min-h-14 min-w-0 content-center justify-items-center gap-0.5 text-[.8125rem] text-cinza aria-[current]:font-semibold aria-[current]:text-destaque"><Icon className="size-5" strokeWidth={1.9} /><span className="max-w-full truncate">{label}</span></button>
+    <button key={label} onClick={go} aria-current={ativa ? 'page' : undefined} className="grid min-h-14 min-w-0 content-center justify-items-center gap-0.5 text-[.8125rem] text-cinza aria-[current]:font-semibold aria-[current]:text-destaque">{label === 'Mais' ? <IconeDestino padrao={Icon} className="size-5" /> : <Icon className="size-5" strokeWidth={1.9} />}<span className="max-w-full truncate">{label}</span></button>
   )
   const abas = naBarra.map(n => aba(n.label, n.icon, current === n.label, () => painel.ir(n.label)))
 
@@ -230,7 +251,7 @@ function Painel() {
 
         <main className="mx-auto max-w-[77.5rem] px-4 pb-32 pt-5 sm:px-8 lg:pb-16 lg:pt-7">
           {error && <Erro>{error}</Erro>}
-          {current === 'Início' ? <Inicio key={lugar.tela} /> : <ManagementPage key={lugar.tela} page={current} />}
+          {current === 'Início' ? <Inicio key={lugar.tela} /> : <ManagementPage key={`${current}-${lugar.tela}`} page={current} />}
         </main>
 
         <nav aria-label="Menu" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-center border-t border-linha bg-cartao px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">

@@ -27,6 +27,10 @@ const GRUPOS: { chave: Exclude<keyof Aparencia, 'brilho'>; titulo: string; sub: 
     chave: 'espaco', titulo: 'Espaço entre os itens', sub: 'Compacto mostra mais linhas de uma vez no computador.', colunas: 'grid-cols-2',
     opcoes: [{ value: 'normal', label: 'Confortável' }, { value: 'compacto', label: 'Compacto' }],
   },
+  {
+    chave: 'movimento', titulo: 'Animações', sub: 'Mostram para onde vai o que você arquiva, exclui ou recebe. Se o seu aparelho estiver com as animações desligadas, elas não aparecem aqui.', colunas: 'grid-cols-2',
+    opcoes: [{ value: 'ligado', label: 'Ligadas' }, { value: 'desligado', label: 'Desligadas' }],
+  },
 ]
 
 function Brilho({ valor, onMudar }: { valor: number; onMudar: (v: number) => void }) {

@@ -7,6 +7,7 @@ import { confirmar } from '@/components/confirmar'
 import { BarraDeAcoes, Marcador } from '@/components/lista'
 import { Carregando, Erro } from '@/components/marca'
 import { Pager, POR_PAGINA } from '@/components/resources'
+import { mostrarLinhas, registro } from '@/lib/animar'
 import { api, type Guardado, type Page, type Shelf, type ShelfType } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { avisoDeEncerrados, guardar, plural, restaurar } from '@/lib/guardar'
@@ -48,6 +49,8 @@ export function Guardados({ shelf }: { shelf: Shelf }) {
       .catch(e => !off && setError(e instanceof Error ? e.message : 'Erro inesperado'))
     return () => { off = true }
   }, [shelf, tipo, pagina, rev])
+
+  useEffect(mostrarLinhas, [data])
 
   async function executar(tarefa: () => Promise<unknown>) {
     setOcupado(true)
@@ -108,7 +111,7 @@ export function Guardados({ shelf }: { shelf: Shelf }) {
               const Icon = TIPOS[g.type].icon
               const junto = levaJunto(g)
               return (
-                <li key={chaveDe(g)} className="linha flex items-center gap-3 px-4 py-3 first:border-t-0 sm:px-5">
+                <li key={chaveDe(g)} data-registro={registro(g.type, g.id)} className="linha flex items-center gap-3 px-4 py-3 first:border-t-0 sm:px-5">
                   <Marcador marcado={escolhidos.has(chaveDe(g))} onChange={() => alternar(g)} nome={g.name} />
                   <Icon className="size-4.5 shrink-0 text-cinza max-sm:hidden" strokeWidth={1.9} />
                   <div className="min-w-0 flex-1">

@@ -160,6 +160,15 @@ dialog[open] { animation: abre .2s var(--ease-sai); }
   .recibo { border: 0; }
 }
 
+/* Check que se desenha quando um aluguel é recebido. */
+.check { stroke-dasharray: 1; animation: desenha .25s ease-out .05s backwards; }
+@keyframes desenha { from { stroke-dashoffset: 1; } }
+/* O ícone do menu vira caixa ou lixeira por um instante, quando algo chega lá. */
+.chegou { animation: chega .3s var(--ease-sai) .15s backwards; }
+@keyframes chega { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.2); } }
+
+/* Animações desligadas em Configurações ou no aparelho. */
+[data-movimento='desligado'], [data-movimento='desligado'] *, [data-movimento='desligado'] ::before, [data-movimento='desligado'] ::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

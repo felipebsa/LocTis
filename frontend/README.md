@@ -29,9 +29,10 @@ O painel abre em `http://localhost:3000`. Uma conta nova começa vazia. Cadastre
 | `lib/api.ts` | único ponto que chama a API: token, mensagens de erro em português e tipos |
 | `lib/auth.tsx` | login, cadastro, saída e usuário atual |
 | `lib/dashboard.ts` | carrega as listas e calcula prazos |
-| `lib/aparencia.ts` | modo claro e escuro, brilho, tamanho da letra e espaço, guardados no aparelho |
+| `lib/aparencia.ts` | modo claro e escuro, brilho, tamanho da letra, espaço e animações, guardados no aparelho |
 | `lib/painel.tsx` | o que qualquer tela pode fazer: abrir uma ficha, ir para outra tela já filtrada, criar um registro |
 | `lib/guardar.ts` | arquivar, mandar para a Lixeira e restaurar, com o aviso do que vai junto |
+| `lib/animar.ts` | animações curtas de arquivar, excluir e restaurar; respeitam Configurações e o aparelho |
 | `lib/guardado.ts` | filtros e busca de cada tela, para voltar ao mesmo lugar |
 | `lib/csv.ts` | baixa os números de um gráfico em planilha |
 | `lib/format.ts` | máscaras (CPF, CEP, telefone, R$) e datas |

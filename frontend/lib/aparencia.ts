@@ -7,8 +7,9 @@ export type Aparencia = {
   fundo: 'quente' | 'neutro'
   letra: 'normal' | 'grande'
   espaco: 'normal' | 'compacto'
+  movimento: 'ligado' | 'desligado'
 }
-export const APARENCIA_PADRAO: Aparencia = { modo: 'auto', brilho: 50, fundo: 'quente', letra: 'normal', espaco: 'normal' }
+export const APARENCIA_PADRAO: Aparencia = { modo: 'auto', brilho: 50, fundo: 'quente', letra: 'normal', espaco: 'normal', movimento: 'ligado' }
 
 // Passa as escolhas para atributos do <html>, que o globals.css traduz em cores e medidas.
 // Também roda como script solto no <head>, antes da primeira pintura: por isso não usa nada de fora da função.
@@ -27,6 +28,7 @@ export function aplicarAparencia(chave: string) {
   html.dataset.fundo = String(a.fundo || 'quente')
   html.dataset.letra = String(a.letra || 'normal')
   html.dataset.espaco = String(a.espaco || 'normal')
+  html.dataset.movimento = String(a.movimento || 'ligado')
 }
 
 export function lerAparencia(): Aparencia {

@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { closestCorners, DndContext, DragOverlay, type DragEndEvent, type DragOverEvent, type DragStartEvent } from '@dnd-kit/core'
-import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { arrayMove, defaultAnimateLayoutChanges, horizontalListSortingStrategy, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarClock, Ellipsis, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { confirmar } from '@/components/confirmar'
 import { FALAS, useSensores } from '@/components/blocos'
 import { Erro, SeloPrioridade } from '@/components/marca'
 import { Modal } from '@/components/modal'
+import { animado, registro } from '@/lib/animar'
 import { api, type NoteEntityType } from '@/lib/api'
 import { Marcador, type Item, type Selecao } from '@/components/lista'
 import { diasAte, type Column, type Service } from '@/lib/dashboard'
@@ -34,14 +35,18 @@ const ordemDoQuadro = ({ row: a, prazo: pa }: Item, { row: b, prazo: pb }: Item)
     ? Number(a.position !== null) - Number(b.position !== null) || b.priority - a.priority || (pa ?? '9').localeCompare(pb ?? '9') || b.created_at.localeCompare(a.created_at)
     : a.position - b.position
 
-function Cartao({ item, columns, selecao, onOpen, onMover, solto }: { item: Item; columns: Column[]; selecao?: Selecao; onOpen?: () => void; onMover?: (coluna: number) => void; solto?: boolean }) {
+// ao entrar em outra coluna, os cartões de lá também abrem espaço deslizando
+const abrirEspaco: typeof defaultAnimateLayoutChanges = args => animado() && defaultAnimateLayoutChanges({ ...args, wasDragging: true })
+
+function Cartao({ tipo, item, columns, selecao, onOpen, onMover, solto }: { tipo: NoteEntityType; item: Item; columns: Column[]; selecao?: Selecao; onOpen?: () => void; onMover?: (coluna: number) => void; solto?: boolean }) {
   const { row, titulo, sub, valor, selo, prazo, terminado } = item
   const escolhendo = !!selecao?.ligada
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.id, disabled: solto || escolhendo })
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.id, disabled: solto || escolhendo, animateLayoutChanges: abrirEspaco })
   const dias = prazo ? diasAte(prazo) : null
   return (
     <li
       ref={setNodeRef}
+      data-registro={solto ? undefined : registro(tipo, row.id)}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onMouseDown={listeners?.onMouseDown as React.MouseEventHandler}
       onTouchStart={listeners?.onTouchStart as React.TouchEventHandler}
@@ -241,14 +246,14 @@ export function Quadro({ tipo, itens, filtrando, selecao, onOpen, onChanged }: {
               const limite = visiveis[c.id] ?? POR_VEZ
               return (
                 <Coluna key={c.id} coluna={c} total={ids.length} ids={ids.slice(0, limite)} escondidos={ids.length - limite} onEditar={c === SEM_COLUNA ? undefined : () => setEditando({ coluna: c })} onMais={() => setVisiveis(v => ({ ...v, [c.id]: limite + POR_VEZ }))} onCriar={tipo === 'service' ? name => gravar(() => api('/service/register', { method: 'POST', json: { name, column_id: c.id } })) : undefined}>
-                  {ids.slice(0, limite).map(id => cartoes.get(id)).filter(i => !!i).map(i => <Cartao key={i.row.id} item={i} columns={columns} selecao={selecao} onOpen={() => onOpen(i.row.id)} onMover={coluna => mover(i.row.id, coluna)} />)}
+                  {ids.slice(0, limite).map(id => cartoes.get(id)).filter(i => !!i).map(i => <Cartao key={i.row.id} tipo={tipo} item={i} columns={columns} selecao={selecao} onOpen={() => onOpen(i.row.id)} onMover={coluna => mover(i.row.id, coluna)} />)}
                 </Coluna>
               )
             })}
           </SortableContext>
           <button onClick={() => setEditando({ coluna: null })} className="botao botao-leve w-[12.5rem] shrink-0 justify-start border border-dashed border-borda"><Plus className="size-4.5" />Nova coluna</button>
         </div>
-        <DragOverlay>{pego && <ul><Cartao item={pego} columns={columns} solto /></ul>}</DragOverlay>
+        <DragOverlay dropAnimation={animado() ? undefined : null}>{pego && <ul><Cartao tipo={tipo} item={pego} columns={columns} solto /></ul>}</DragOverlay>
       </DndContext>
       {editando && <EditarColuna tipo={tipo} coluna={editando.coluna} onClose={() => setEditando(null)} onChanged={onChanged} />}
     </>

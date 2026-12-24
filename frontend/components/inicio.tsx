@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, FileText, House, ListChecks, TrendingUp, Wrench, type LucideIcon } from 'lucide-react'
 import { Cobranca, desfazer, mesAtual, moverMes, nomeDoMes, receber, Recibo, SeloAluguel } from '@/components/alugueis'
-import { avisar } from '@/components/aviso'
+import { avisar, CheckDesenhado } from '@/components/aviso'
 import { Blocos, BotaoOrganizar, type Bloco } from '@/components/blocos'
 import { BarraDeAcoes, Marcador } from '@/components/lista'
 import { Carregando, Emblema, Erro, SeloPrioridade } from '@/components/marca'
@@ -70,7 +70,7 @@ export function Inicio() {
   const marcar = (r: Rent) =>
     executar(chave(r), async () => {
       const pago = await receber(r)
-      avisar(`${r.client_name}: aluguel recebido`, async () => { await desfazer(pago.id); mudou() })
+      avisar(`${r.client_name}: aluguel recebido`, async () => { await desfazer(pago.id); mudou() }, true)
     })
 
   if (data && data.counts.properties === 0)
@@ -103,7 +103,7 @@ export function Inicio() {
   const receberVarios = () =>
     executar('varios', async () => {
       const pagamentos = await api<Payment[]>('/payment/register/many', { method: 'POST', json: { rents: marcados.map(r => ({ contract_id: r.contract_id, month: r.month })) } })
-      avisar(marcados.length === 1 ? '1 aluguel recebido' : `${marcados.length} aluguéis recebidos`, async () => { await api('/payment/undo', { method: 'POST', json: { ids: pagamentos.map(p => p.id) } }); mudou() })
+      avisar(marcados.length === 1 ? '1 aluguel recebido' : `${marcados.length} aluguéis recebidos`, async () => { await api('/payment/undo', { method: 'POST', json: { ids: pagamentos.map(p => p.id) } }); mudou() }, true)
       setEscolhidos(null)
     })
   // número do resumo: filtra a lista e leva até ela
@@ -174,7 +174,7 @@ export function Inicio() {
                   <span className="@max-2xl:col-span-2"><SeloAluguel r={r} /></span>
                   <span className="z-10 flex justify-end gap-2 @max-2xl:col-span-2 @max-2xl:mt-1.5 @max-2xl:*:flex-1">
                     {!escolhidos && r.status === 'late' && <button onClick={() => setCobrar(r)} className="botao botao-linha">Cobrar</button>}
-                    {!escolhidos && <button onClick={() => marcar(r)} disabled={ocupado === chave(r)} className="botao botao-linha" aria-label={`Recebi o aluguel de ${r.client_name}`}>Recebi</button>}
+                    {!escolhidos && <button onClick={() => marcar(r)} disabled={ocupado === chave(r)} className="botao botao-linha" aria-label={`Recebi o aluguel de ${r.client_name}`}>{ocupado === chave(r) && <CheckDesenhado />}Recebi</button>}
                   </span>
                 </>
               )}

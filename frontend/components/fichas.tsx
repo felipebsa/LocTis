@@ -105,7 +105,7 @@ function Alugueis({ tipo, id, contrato, onCobrar, onRecibo }: { tipo: 'property'
                   <button onClick={() => setRecebendo(chave)} className="botao botao-linha">Recebi</button>
                 </span>
               )}
-              {recebendo === chave && <Receber r={r} onCancelar={() => setRecebendo(null)} onSalvar={extra => executar(() => receber(r, extra))} />}
+              {recebendo === chave && <Receber r={r} onCancelar={() => setRecebendo(null)} onSalvar={extra => executar(async () => { const pago = await receber(r, extra); avisar('Aluguel recebido', async () => { await desfazer(pago.id); mudou() }, true) })} />}
             </li>
           )
         })}

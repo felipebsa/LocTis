@@ -1,12 +1,13 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Archive, ArrowUpDown, Check, Columns3, List, ListChecks, Search, Trash2, X } from 'lucide-react'
 import { avisar } from '@/components/aviso'
 import { Erro, PRIORIDADES, SeloPrioridade } from '@/components/marca'
 import { Quadro } from '@/components/quadro'
 import { Pager, POR_PAGINA, semAcento } from '@/components/resources'
 import { api, type Cartao, type NoteEntityType } from '@/lib/api'
+import { destacarVoltas, registro } from '@/lib/animar'
 import { useGuardado, usePreferido } from '@/lib/guardado'
 import { guardar, plural } from '@/lib/guardar'
 import { usePainel } from '@/lib/painel'
@@ -114,6 +115,7 @@ export function ListaArea({ tela, tipo, itens, ordens = [], padrao, secaoDe, fil
     setEscolhidos(null)
   })
   const colunas = data!.columns.filter(c => c.board === tipo)
+  useEffect(destacarVoltas, [itens, atual, quadro])
   const visiveis = achados.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA)
 
   return (
@@ -164,7 +166,7 @@ export function ListaArea({ tela, tipo, itens, ordens = [], padrao, secaoDe, fil
                     <span className="whitespace-nowrap text-[.875rem] tabular-nums text-cinza">{secao.resumo}</span>
                   </li>
                 )}
-                <li className={`linha relative flex items-center gap-3 px-4 py-3 first:border-t-0 sm:px-5 ${selecao.tem(i.row.id) ? 'bg-sutil' : ''}`}>
+                <li data-registro={registro(tipo, i.row.id)} className={`linha relative flex items-center gap-3 px-4 py-3 first:border-t-0 sm:px-5 ${selecao.tem(i.row.id) ? 'bg-sutil' : ''}`}>
                   {escolhidos && <Marcador marcado={selecao.tem(i.row.id)} onChange={() => selecao.alternar(i.row.id)} nome={i.titulo} />}
                   <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_150px]">
                     <button onClick={() => (escolhidos ? selecao.alternar(i.row.id) : abrir(tipo, i.row.id))} className="min-w-0 text-left after:absolute after:inset-0">

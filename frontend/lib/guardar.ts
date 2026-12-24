@@ -1,5 +1,6 @@
 import { avisar } from '@/components/aviso'
 import { confirmar } from '@/components/confirmar'
+import { desistir, sair, voltou } from '@/lib/animar'
 import { api, type Shelf, type ShelfType } from '@/lib/api'
 import type { AppData } from '@/lib/dashboard'
 
@@ -28,6 +29,7 @@ function consequencias(alvos: Alvo[], data: AppData | null) {
 export async function restaurar(alvos: Alvo[]) {
   let encerrados = 0
   for (const items of fatiar(alvos)) encerrados += (await api<{ ended_contracts: number }>('/shelf/restore', { method: 'POST', json: { items } })).ended_contracts
+  voltou(alvos)
   return encerrados
 }
 export const avisoDeEncerrados = (n: number) => n === 0 ? '' : n === 1 ? ' Um contrato voltou como encerrado, porque o imóvel já tem outro ativo.' : ` ${n} contratos voltaram como encerrados, porque os imóveis já têm outros ativos.`
@@ -46,7 +48,14 @@ export async function guardar(shelf: Shelf, alvos: Alvo[], data: AppData | null,
     c.temContrato && !lixo ? 'Não gera mais aluguel. O que você já recebeu continua nos relatórios e impostos.' : '',
   ].filter(Boolean).join(' ')
   if (!(await confirmar({ titulo: `${lixo ? 'Excluir' : 'Arquivar'} ${quais}?`, texto, botao: lixo ? 'Mandar para a Lixeira' : 'Arquivar', perigo: lixo }))) return false
-  for (const items of fatiar(alvos)) await api('/shelf', { method: 'POST', json: { shelf, items } })
+  const animacao = sair(shelf, alvos)
+  try {
+    for (const items of fatiar(alvos)) await api('/shelf', { method: 'POST', json: { shelf, items } })
+  } catch (e) {
+    desistir()
+    throw e
+  }
+  await animacao // já está gravado; só a ficha aberta espera terminar de sair
   mudou()
   avisar(lixo ? `${quais} na Lixeira` : `${quais} em Arquivados`, async () => {
     const encerrados = await restaurar(alvos)
