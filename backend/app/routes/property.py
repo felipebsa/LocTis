@@ -6,10 +6,10 @@ from app.schemas.property import SchemaPropertyCreate, SchemaPropertyResponse, S
 from app.models.property import Property
 from app.database import get_db
 from app.core.security import get_current_user
-from app.core.enums import PropertyStatus, PropertyKind, NoteEntityType
+from app.core.enums import PropertyStatus, PropertyKind, Shelf
 from app.core.pagination import Pagination, Page, paginate
-from app.core.tenant import delete_entity_notes
-from sqlalchemy.exc import IntegrityError
+from app.core.shelf import ShelfType, shelve
+from app.core.tenant import in_use, not_in_trash
 
 router = APIRouter(prefix="/property", tags=["property"])
 
@@ -36,11 +36,12 @@ def property_get_all(
     status: Optional[PropertyStatus] = None,
     kind: Optional[PropertyKind] = None,
     address: Optional[str] = None,
+    include_archived: bool = False,
     pagination: Pagination = Depends(),
     db: Session = Depends(get_db),
     cl=Depends(get_current_user),
 ):
-    query = select(Property).where(Property.landlord_id == cl.id)
+    query = select(Property).where((not_in_trash if include_archived else in_use)(Property, cl.id))
     if status is not None:
         query = query.where(Property.status == status)
     if kind is not None:
@@ -52,7 +53,7 @@ def property_get_all(
 
 @router.get("/get/id/{id}", response_model=SchemaPropertyResponse)
 def property_get_by_id(id: int, db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    query = select(Property).where(and_(Property.id == id, Property.landlord_id==cl.id))
+    query = select(Property).where(and_(Property.id == id, in_use(Property, cl.id)))
     db_property = db.execute(query).scalar_one_or_none()
     if not db_property:
         raise HTTPException(status_code=404, detail="Property not found")
@@ -62,29 +63,22 @@ def property_get_by_id(id: int, db: Session = Depends(get_db), cl=Depends(get_cu
 def property_get_by_status(status: PropertyStatus, pagination: Pagination = Depends(), db: Session = Depends(get_db), cl=Depends(get_current_user)):
     query = (
         select(Property)
-        .where(and_(Property.status == status, Property.landlord_id==cl.id))
+        .where(and_(Property.status == status, in_use(Property, cl.id)))
         .order_by(Property.created_at, Property.id)
     )
     return paginate(db, query, pagination)
 
 @router.delete("/delete/{id}", status_code=204)
 def delete_property(id: int, db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    query = select(Property).where(and_(Property.id == id, Property.landlord_id==cl.id))
-    db_property = db.execute(query).scalar_one_or_none()
-    if not db_property:
+    """Vai para a lixeira. Apagar de verdade é em /shelf/purge."""
+    query = select(Property.id).where(and_(Property.id == id, in_use(Property, cl.id)))
+    if db.execute(query).scalar_one_or_none() is None:
         raise HTTPException(status_code=404, detail="Property not found")
-    delete_entity_notes(db, NoteEntityType.PROPERTY, id, cl.id)
-    db.delete(db_property)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Property has contracts or services linked to it")
-    return
+    shelve(db, cl.id, Shelf.TRASH, [(ShelfType.PROPERTY, id)])
 
 @router.put("/update/put/{id}", response_model=SchemaPropertyResponse)
 def update_by_put_property(id: int, property: SchemaPropertyUpdate, db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    query = select(Property).where(and_(Property.id == id, Property.landlord_id==cl.id))
+    query = select(Property).where(and_(Property.id == id, in_use(Property, cl.id)))
     db_property = db.execute(query).scalar_one_or_none()
     if not db_property:
         raise HTTPException(status_code=404, detail="Property not found")
@@ -101,7 +95,7 @@ def update_by_put_property(id: int, property: SchemaPropertyUpdate, db: Session 
 
 @router.patch("/update/patch/{id}", response_model=SchemaPropertyResponse)
 def update_status_patch_property(id: int, property: SchemaPropertyStatus, db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    query = select(Property).where(and_(Property.id == id, Property.landlord_id==cl.id))
+    query = select(Property).where(and_(Property.id == id, in_use(Property, cl.id)))
     db_property = db.execute(query).scalar_one_or_none()
     if not db_property:
         raise HTTPException(status_code=404, detail="Property not found")

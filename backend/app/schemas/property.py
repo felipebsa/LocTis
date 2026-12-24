@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Annotated, Optional
 from app.core.enums import Priority, PropertyKind, PropertyStatus
 from app.core.text import ExtraData, text
+from app.schemas.board import CardFields
 
 def _clean(value):
     """Tira espaços sobrando; vazio vira None."""
@@ -31,7 +32,7 @@ class SchemaPropertyUpdate(BaseModel):
 class SchemaPropertyStatus(BaseModel):
     status: PropertyStatus
 
-class SchemaPropertyResponse(BaseModel):
+class SchemaPropertyResponse(CardFields):
     id: int
     landlord_id: int
     address: str
@@ -39,7 +40,6 @@ class SchemaPropertyResponse(BaseModel):
     kind: PropertyKind
     status: PropertyStatus
     condominium: Optional[str] = None
-    priority: int
     unit: str
     name: str
     extra_data: Optional[dict] = None

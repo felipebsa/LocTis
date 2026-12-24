@@ -109,7 +109,7 @@ def change_password(body: SchemaPasswordChange, db: Session = Depends(get_db), c
 def delete_account(body: SchemaAccountDelete, db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """Apaga a conta e tudo o que é dela, inclusive os dados dos inquilinos."""
     confirm_password(cl, body.password)
-    for model in (Note, Payment, Contract, Service, BoardColumn, Client, Property):
+    for model in (Note, Payment, Contract, Service, Client, Property, BoardColumn):
         db.execute(delete(model).where(model.landlord_id == cl.id))
     db.delete(cl)
     db.commit()

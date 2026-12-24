@@ -19,6 +19,21 @@ class SchemaPaymentCreate(BaseModel):
         return month.replace(day=1)
 
 
+class SchemaRentMonth(BaseModel):
+    contract_id: int
+    month: SensibleDate
+
+    first_day = field_validator("month")(lambda month: month.replace(day=1))
+
+
+class SchemaPaymentMany(BaseModel):
+    rents: list[SchemaRentMonth] = Field(min_length=1, max_length=500)
+
+
+class SchemaPaymentUndo(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+
+
 class SchemaPaymentResponse(BaseModel):
     id: int
     contract_id: int
@@ -34,6 +49,7 @@ class SchemaRent(BaseModel):
     contract_id: int
     property_id: int
     property_name: str
+    client_id: int
     client_name: str
     client_phone: Optional[str]
     priority: int  # a do imóvel
@@ -51,6 +67,7 @@ class SchemaEndingContract(BaseModel):
     id: int
     property_id: int
     property_name: str
+    client_id: int
     client_name: str
     end_date: date
 

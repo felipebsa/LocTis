@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 
 import app.main  # noqa: F401  carrega todos os models
-from app.core.board import add_default_columns
+from app.core.board import SERVICE, add_default_columns
 from app.core.enums import ContractStatus, Priority, PropertyKind, PropertyStatus, ServiceStatus
 from app.core.rent import charges, due_date, first_tracked_month, next_month, today
 from app.core.security import hash_password
@@ -46,7 +46,7 @@ def main():
         landlord = Landlord(name="Helena Prado", email=EMAIL, password_hash=hash_password(PASSWORD))
         db.add(landlord)
         db.flush()
-        columns = {c.status: c for c in add_default_columns(db, landlord.id)}
+        columns = {c.status: c for c in add_default_columns(db, landlord.id)[SERVICE]}
         quote = BoardColumn(landlord_id=landlord.id, name="Aguardando orçamento", status=ServiceStatus.PENDING, position=1)
         for column in list(columns.values())[1:]:
             column.position += 1

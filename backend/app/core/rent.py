@@ -80,8 +80,8 @@ def build_rent(contract: Contract, prop: Property, client_name: str, client_phon
     """O aluguel daquele contrato no mês, pago ou não. None se o contrato não cobra nada nele."""
     due = due_date(contract, month)
     if payment is None:
-        # encerrado antes da hora não gera cobrança nova; o que já foi pago continua no histórico
-        if due is None or contract.status == ContractStatus.TERMINATED or month < first_tracked_month(contract):
+        # encerrado antes da hora ou arquivado não gera cobrança nova; o que já foi pago continua no histórico
+        if due is None or contract.status == ContractStatus.TERMINATED or contract.shelf is not None or month < first_tracked_month(contract):
             return None
     extra = charges(contract)
     return {
@@ -89,6 +89,7 @@ def build_rent(contract: Contract, prop: Property, client_name: str, client_phon
         "property_id": contract.property_id,
         "property_name": prop.name,
         "priority": prop.priority,
+        "client_id": contract.client_id,
         "client_name": client_name,
         "client_phone": client_phone,
         "month": month,

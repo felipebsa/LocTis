@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import ContractStatus
 from app.core.rent import next_month, owner_costs, today
 from app.core.security import get_current_user
+from app.core.tenant import in_use, not_in_trash
 from app.core.tax import CONSUMPTION_TAX_PROPERTIES, CONSUMPTION_TAX_YEARLY_RENT, MINIMUM_PAYMENT, monthly_tax, payment_deadline, table_year
 from app.core.text import SensibleDate
 from app.database import get_db
@@ -29,7 +30,7 @@ def tax(month: Optional[SensibleDate] = None, db: Session = Depends(get_db), cl=
         .join(Contract, Contract.id == Payment.contract_id)
         .join(Property, Property.id == Contract.property_id)
         .join(Client, Client.id == Contract.client_id)
-        .where(Payment.landlord_id == cl.id, Payment.paid_at >= month, Payment.paid_at < next_month(month))
+        .where(Payment.landlord_id == cl.id, not_in_trash(Contract, cl.id), Payment.paid_at >= month, Payment.paid_at < next_month(month))
         .order_by(Payment.paid_at, Payment.id)
     ).all()
 
@@ -40,6 +41,7 @@ def tax(month: Optional[SensibleDate] = None, db: Session = Depends(get_db), cl=
             "contract_id": contract.id,
             "property_id": prop.id,
             "property_name": prop.name,
+            "client_id": contract.client_id,
             "client_name": client_name,
             "payer": "company" if len(document) == 14 else "person",
             "rent": rent,
@@ -65,7 +67,8 @@ def tax(month: Optional[SensibleDate] = None, db: Session = Depends(get_db), cl=
 
     rented, monthly_rent = db.execute(
         select(func.count(func.distinct(Contract.property_id)), func.coalesce(func.sum(Contract.value), 0))
-        .where(Contract.landlord_id == cl.id, Contract.status == ContractStatus.ACTIVE)
+        # só o que está valendo hoje: um contrato renovado já tem o próximo cadastrado, e ele não pode contar em dobro
+        .where(in_use(Contract, cl.id), Contract.status == ContractStatus.ACTIVE, func.date(Contract.start_date) <= today(), func.date(Contract.end_date) >= today())
     ).one()
     return {
         "month": month,

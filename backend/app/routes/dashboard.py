@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.enums import ContractStatus, PropertyStatus, ServiceStatus
+from app.core.enums import ContractStatus, NoteEntityType, PropertyStatus, ServiceStatus
 from app.core.rent import build_rent, first_tracked_month, next_anniversary, next_month, today
 from app.core.security import get_current_user
+from app.core.tenant import get_owned_entity, in_use, not_in_trash
 from app.core.text import SensibleDate
 from app.database import get_db
 from app.models.client import Client
@@ -38,7 +39,7 @@ def dashboard(month: Optional[SensibleDate] = None, db: Session = Depends(get_db
         .join(Property, Property.id == Contract.property_id)
         .join(Client, Client.id == Contract.client_id)
         .where(
-            Contract.landlord_id == cl.id,
+            not_in_trash(Contract, cl.id),
             Contract.status != ContractStatus.PENDING,
             Contract.end_date >= datetime.combine(oldest, time()),
         )
@@ -61,13 +62,13 @@ def dashboard(month: Optional[SensibleDate] = None, db: Session = Depends(get_db
             past = next_month(past)
 
     def count(model, *where):
-        return db.execute(select(func.count()).select_from(model).where(model.landlord_id == cl.id, *where)).scalar_one()
+        return db.execute(select(func.count()).select_from(model).where(in_use(model, cl.id), *where)).scalar_one()
 
     pending = (
         select(Service, Property)
         .outerjoin(Property, Property.id == Service.property_id)
         .where(
-            Service.landlord_id == cl.id,
+            in_use(Service, cl.id),
             # o que já está em andamento só aparece quando o prazo aperta
             or_(Service.status == ServiceStatus.PENDING, and_(Service.status == ServiceStatus.IN_PROGRESS, Service.due_date <= now + DUE_WINDOW)),
         )
@@ -75,19 +76,24 @@ def dashboard(month: Optional[SensibleDate] = None, db: Session = Depends(get_db
     )
     vacant = (
         select(Property)
-        .where(Property.landlord_id == cl.id, Property.status == PropertyStatus.AVAILABLE)
+        .where(in_use(Property, cl.id), Property.status == PropertyStatus.AVAILABLE)
         .order_by(Property.priority.desc(), Property.address)
     )
+    in_force = [row for row in contracts if row[0].status == ContractStatus.ACTIVE and row[0].shelf is None]
+
+    def renewed(contract) -> bool:
+        return any(c.property_id == contract.property_id and c.start_date >= contract.end_date for c, *_ in in_force)
+
     ending = [
-        {"id": c.id, "property_id": c.property_id, "property_name": prop.name, "client_name": name, "end_date": c.end_date.date()}
-        for c, prop, name, _ in contracts
+        {"id": c.id, "property_id": c.property_id, "property_name": prop.name, "client_id": c.client_id, "client_name": name, "end_date": c.end_date.date()}
+        for c, prop, name, _ in in_force
         # inclui os que já passaram do prazo e ninguém renovou nem encerrou
-        if c.status == ContractStatus.ACTIVE and c.end_date.date() <= now + ENDING_WINDOW
+        if c.end_date.date() <= now + ENDING_WINDOW and not renewed(c)
     ]
     adjustments = [
         {"id": c.id, "property_id": c.property_id, "property_name": prop.name, "client_name": name, "date": day, "index": (c.extra_data or {}).get("indice_reajuste")}
-        for c, prop, name, _ in contracts
-        if c.status == ContractStatus.ACTIVE and (day := next_anniversary(c, now)) and day <= now + ADJUSTMENT_WINDOW
+        for c, prop, name, _ in in_force
+        if (day := next_anniversary(c, now)) and day <= now + ADJUSTMENT_WINDOW
     ]
     return {
         "month": month,
@@ -106,29 +112,39 @@ def dashboard(month: Optional[SensibleDate] = None, db: Session = Depends(get_db
     }
 
 
-@router.get("/property/{property_id}/rents", response_model=list[SchemaRent])
-def property_rents(property_id: int, db: Session = Depends(get_db), cl=Depends(get_current_user)):
-    """Aluguéis do imóvel nos últimos 12 meses e no mês atual, do mais novo para o mais antigo."""
-    db_property = db.execute(select(Property).where(Property.id == property_id, Property.landlord_id == cl.id)).scalar_one_or_none()
-    if db_property is None:
-        raise HTTPException(status_code=404, detail="Property not found")
+def recent_rents(db: Session, landlord_id: int, *where) -> list[dict]:
+    """Aluguéis dos últimos 12 meses e do mês atual, do mais novo para o mais antigo."""
     now = today()
     contracts = db.execute(
-        select(Contract, Client.name, Client.phone)
+        select(Contract, Property, Client.name, Client.phone)
+        .join(Property, Property.id == Contract.property_id)
         .join(Client, Client.id == Contract.client_id)
-        .where(Contract.property_id == property_id, Contract.landlord_id == cl.id, Contract.status != ContractStatus.PENDING)
+        .where(not_in_trash(Contract, landlord_id), Contract.status != ContractStatus.PENDING, *where)
     ).all()
     payments = {
         (p.contract_id, p.month): p
-        for p in db.execute(select(Payment).where(Payment.contract_id.in_([c.id for c, _, _ in contracts]))).scalars()
+        for p in db.execute(select(Payment).where(Payment.contract_id.in_([row[0].id for row in contracts]))).scalars()
     }
     rents = []
     month = (now - LATE_WINDOW).replace(day=1)
     while month <= now:
-        for contract, name, phone in contracts:
-            rents.append(build_rent(contract, db_property, name, phone, month, payments.get((contract.id, month)), now))
+        rents += [build_rent(*row, month, payments.get((row[0].id, month)), now) for row in contracts]
         month = next_month(month)
     return sorted(filter(None, rents), key=lambda r: r["due_date"], reverse=True)
+
+
+@router.get("/property/{property_id}/rents", response_model=list[SchemaRent])
+def property_rents(property_id: int, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    if get_owned_entity(db, NoteEntityType.PROPERTY, property_id, cl.id) is None:
+        raise HTTPException(status_code=404, detail="Property not found")
+    return recent_rents(db, cl.id, Contract.property_id == property_id)
+
+
+@router.get("/client/{client_id}/rents", response_model=list[SchemaRent])
+def client_rents(client_id: int, db: Session = Depends(get_db), cl=Depends(get_current_user)):
+    if get_owned_entity(db, NoteEntityType.CLIENT, client_id, cl.id) is None:
+        raise HTTPException(status_code=404, detail="Client not found")
+    return recent_rents(db, cl.id, Contract.client_id == client_id)
 
 
 @router.get("/rents", response_model=list[SchemaRent])
@@ -145,7 +161,7 @@ def rents_between(start: SensibleDate, end: SensibleDate, db: Session = Depends(
         select(Contract, Property, Client.name, Client.phone)
         .join(Property, Property.id == Contract.property_id)
         .join(Client, Client.id == Contract.client_id)
-        .where(Contract.landlord_id == cl.id, Contract.status != ContractStatus.PENDING)
+        .where(not_in_trash(Contract, cl.id), Contract.status != ContractStatus.PENDING)
     ).all()
     payments = {
         (p.contract_id, p.month): p

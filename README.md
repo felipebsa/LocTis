@@ -113,7 +113,7 @@ This project was built to study concepts used in real backend systems:
 
 * [x] Notes attached to properties, clients, contracts or services
 * [x] Ownership validation
-* [x] Automatic cleanup when the target record is deleted
+* [x] Hidden while the target record is archived or in the trash, erased with it
 
 ### Infrastructure
 
@@ -179,12 +179,13 @@ http://localhost:8000/docs
 | Auth     | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`                                                                                                                                                                                                                                                                 |
 | Property | `POST /property/register`, `GET /property/get/all`, `GET /property/get/id/{id}`, `GET /property/get/status/{status}`, `PUT /property/update/put/{id}`, `PATCH /property/update/patch/{id}`, `DELETE /property/delete/{id}`                                                                                                |
 | Client   | `POST /client/register`, `GET /client/get/all`, `GET /client/get/id/{id}`, `PUT /client/update/put/{id}`, `DELETE /client/delete/{id}`                                                                                                                                                                                    |
-| Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `DELETE /contract/delete/{id}`                                                    |
+| Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `POST /contract/renew/{id}`, `DELETE /contract/delete/{id}`                                                    |
 | Service  | `POST /service/register`, `GET /service/get/all`, `GET /service/get/id/{id}`, `GET /service/get/status/{status}`, `GET /service/get/property/{property_id}`, `GET /service/get/property/{property_id}/status/{status}`, `PUT /service/update/put/{id}`, `PATCH /service/update/patch/{id}`, `DELETE /service/delete/{id}` |
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
-| Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}` |
+| Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}`, `POST /payment/register/many`, `POST /payment/undo` |
 | Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents`, `GET /dashboard/rents?start=2026-01-01&end=2026-12-01` |
-| Board    | `GET\|POST /board/columns`, `PUT /board/columns/order`, `PUT\|DELETE /board/columns/{id}`, `POST /board/columns/{id}/sort`, `PATCH /board/cards/{id}` |
+| Board    | `GET\|POST /board/columns`, `GET /board/columns/all`, `PUT /board/columns/order`, `PUT\|DELETE /board/columns/{id}`, `POST /board/columns/{id}/sort`, `PATCH /board/{board}/cards`, `PATCH /board/{board}/cards/{id}` |
+| Shelf    | `GET\|POST /shelf`, `POST /shelf/restore`, `POST /shelf/purge`, `DELETE /shelf/trash`. Every `DELETE /{entity}/delete/{id}` only moves the record to the trash |
 | Account  | `PUT /auth/preferences`, `PUT /auth/password`, `POST /auth/delete` |
 | Tax      | `GET /tax?month=2026-12-01` |
 | Excel    | `GET /excel/export`, `GET /excel/template`, `POST /excel/import` |

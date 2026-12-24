@@ -31,6 +31,11 @@ class Priority(enum.IntEnum):
     HIGH = 2
     URGENT = 3
 
+# fora de uso: arquivado continua nas contas do passado; na lixeira, sai delas
+class Shelf(enum.Enum):
+    ARCHIVE = "archive"
+    TRASH = "trash"
+
 class NoteEntityType(enum.Enum):
     PROPERTY = "property"
     CLIENT = "client"

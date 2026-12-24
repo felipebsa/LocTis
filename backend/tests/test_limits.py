@@ -189,7 +189,7 @@ def test_delete_account_removes_only_its_own_data(auth_headers, auth_headers_oth
     assert client.get("/client/get/all", headers=auth_headers_other).json()["total"] == 1
     with SessionTest() as db:
         rows = {m.__name__: db.execute(select(func.count()).select_from(m)).scalar_one() for m in (Landlord, client_model.Client, board.BoardColumn, contract.Contract, note.Note, payment.Payment, property_model.Property, service.Service)}
-    assert rows == {"Landlord": 1, "Client": 1, "BoardColumn": 4, "Contract": 0, "Note": 0, "Payment": 0, "Property": 0, "Service": 0}
+    assert rows == {"Landlord": 1, "Client": 1, "BoardColumn": 13, "Contract": 0, "Note": 0, "Payment": 0, "Property": 0, "Service": 0}
 
 
 @pytest.mark.parametrize("path, body", [

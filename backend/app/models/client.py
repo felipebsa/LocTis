@@ -1,10 +1,11 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
+from app.models.shelf import OnFreeBoard, Shelvable
 from datetime import datetime
 from sqlalchemy import func, ForeignKey, String, UniqueConstraint
 from typing import Optional
 
-class Client(Base):
+class Client(Shelvable, OnFreeBoard, Base):
     __tablename__ = "clients"
 
     id: Mapped[int] = mapped_column(primary_key=True)

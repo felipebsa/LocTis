@@ -4,6 +4,7 @@ from typing import Optional
 from app.core.enums import Priority, ServiceStatus
 from app.core.money import MoneyInput
 from app.core.text import SensibleDate, text
+from app.schemas.board import CardFields
 
 class SchemaServiceCreate(BaseModel):
     property_id: Optional[int] = None  # vazio: cartão livre, sem imóvel
@@ -21,13 +22,10 @@ class SchemaServiceUpdate(SchemaServiceCreate):
 class SchemaServiceStatus(BaseModel):
     status: ServiceStatus
 
-class SchemaServiceResponse(BaseModel):
+class SchemaServiceResponse(CardFields):
     id: int
     landlord_id: int
     property_id: Optional[int]
-    column_id: int
-    position: Optional[int]
-    priority: int
     due_date: Optional[date]
     name: str
     description: str

@@ -1,9 +1,10 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated, Optional
 from datetime import datetime
-from app.core.enums import ContractStatus
+from app.core.enums import ContractStatus, Priority
 from app.core.money import MoneyInput
 from app.core.text import ExtraData, SensibleYear
+from app.schemas.board import CardFields
 
 ContractDate = Annotated[datetime, SensibleYear]
 
@@ -15,6 +16,7 @@ class SchemaContractCreate(BaseModel):
     end_date: ContractDate
     status: ContractStatus
     extra_data: ExtraData
+    priority: Priority = Priority.NORMAL
 
 class SchemaContractUpdate(BaseModel):
     property_id: int
@@ -24,12 +26,17 @@ class SchemaContractUpdate(BaseModel):
     end_date: ContractDate
     status: ContractStatus
     extra_data: ExtraData
+    priority: Priority = Priority.NORMAL
+
+class SchemaContractRenew(BaseModel):
+    end_date: ContractDate
+    value: MoneyInput = Field(gt=0)
 
 class SchemaContractStatus(BaseModel):
     status: ContractStatus
 
 
-class SchemaContractResponse(BaseModel):
+class SchemaContractResponse(CardFields):
     id: int
     landlord_id: int
     property_id: int

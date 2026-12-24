@@ -10,8 +10,9 @@ from openpyxl.styles import Font
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus
+from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus, Shelf
 from app.core.security import get_current_user
+from app.core.tenant import in_use, not_in_trash
 from app.core.text import CONTROL_CHARACTERS
 from app.database import get_db
 from app.models.client import Client
@@ -98,10 +99,10 @@ def _xlsx_response(wb: Workbook, filename: str) -> StreamingResponse:
 @router.get("/export")
 def export_xlsx(db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """Planilha com uma aba por recurso, só com os dados do locador logado."""
-    props = db.execute(select(Property).where(Property.landlord_id == cl.id).order_by(Property.id)).scalars().all()
-    clients = db.execute(select(Client).where(Client.landlord_id == cl.id).order_by(Client.id)).scalars().all()
-    contracts = db.execute(select(Contract).where(Contract.landlord_id == cl.id).order_by(Contract.id)).scalars().all()
-    services = db.execute(select(Service).where(Service.landlord_id == cl.id).order_by(Service.id)).scalars().all()
+    props = db.execute(select(Property).where(in_use(Property, cl.id)).order_by(Property.id)).scalars().all()
+    clients = db.execute(select(Client).where(in_use(Client, cl.id)).order_by(Client.id)).scalars().all()
+    contracts = db.execute(select(Contract).where(in_use(Contract, cl.id)).order_by(Contract.id)).scalars().all()
+    services = db.execute(select(Service).where(in_use(Service, cl.id)).order_by(Service.id)).scalars().all()
 
     prop_by_id = {p.id: p.name if p.condominium else p.address for p in props}
     client_by_id = {c.id: c for c in clients}
@@ -276,7 +277,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
         )
 
     result = {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 0, "erros": []}
-    known_docs = set(db.execute(select(Client.cpf).where(Client.landlord_id == cl.id)).scalars())
+    known_docs = dict(db.execute(select(Client.cpf, Client.shelf).where(Client.landlord_id == cl.id)).all())
     known_addresses = set()
 
     def remember(address, extra):
@@ -284,7 +285,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
         extra = extra or {}
         known_addresses.update({_key(address), (_key(address), _key(extra.get("numero")), _key(extra.get("bloco")))})
 
-    for address, extra in db.execute(select(Property.address, Property.extra_data).where(Property.landlord_id == cl.id)):
+    for address, extra in db.execute(select(Property.address, Property.extra_data).where(not_in_trash(Property, cl.id))):
         remember(address, extra)
     total_rows = read_rows = 0
 
@@ -323,6 +324,8 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                     errors.append("E-mail inválido")
                 elif phone and len(phone) not in (10, 11):
                     errors.append("Telefone deve ter DDD + 8 ou 9 dígitos")
+                elif known_docs.get(doc):
+                    errors.append(f"{name} já existe e está " + ("na Lixeira" if known_docs[doc] == Shelf.TRASH else "nos Arquivados") + ". Restaure em Configurações")
                 elif doc not in known_docs:
                     new_client = Client(landlord_id=cl.id, name=name, cpf=doc, email=email or None, phone=phone or None)
 
@@ -368,7 +371,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                 continue
             if new_client:
                 db.add(new_client)
-                known_docs.add(new_client.cpf)
+                known_docs[new_client.cpf] = None
                 result["clientes_criados"] += 1
             if new_property:
                 db.add(new_property)

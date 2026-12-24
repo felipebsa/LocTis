@@ -1,6 +1,7 @@
 import re
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
+from app.models.shelf import OnFreeBoard, Shelvable
 from datetime import datetime
 from sqlalchemy import func, ForeignKey, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import JSONB
@@ -14,7 +15,7 @@ UNIT_PREFIX = {
     PropertyKind.WAREHOUSE: "Galpão",
 }
 
-class Property(Base):
+class Property(Shelvable, OnFreeBoard, Base):
     __tablename__ = "properties"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -24,7 +25,6 @@ class Property(Base):
     condominium: Mapped[Optional[str]] = mapped_column() # nome do condomínio ou prédio; imóveis com o mesmo nome ficam juntos
     kind: Mapped[PropertyKind] = mapped_column(SQLEnum(PropertyKind)) #enum
     status: Mapped[PropertyStatus] = mapped_column(SQLEnum(PropertyStatus)) #enum
-    priority: Mapped[int] = mapped_column(server_default="1") # Priority
     extra_data: Mapped[Optional[dict]] = mapped_column(JSONB) #JSONB: campos customizados por tipo de imóvel
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

@@ -45,7 +45,7 @@ class SchemaBlock(BaseModel):
     size: int = Field(default=1, ge=1, le=3)  # largura em terços da página
 
 class SchemaPreferences(BaseModel):
-    page: Literal["inicio", "financeiro", "imoveis", "clientes", "contratos", "servicos"]
+    page: Literal["inicio", "financeiro", "imoveis", "clientes", "contratos", "servicos", "menu"]
     blocks: list[SchemaBlock] = Field(max_length=30)
 
 class SchemaLandlordResponse(BaseModel):

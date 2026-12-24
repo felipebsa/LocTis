@@ -67,9 +67,10 @@ def test_free_card_priority_and_order(auth_headers):
     assert client.post("/service/register", json={"name": "C", "priority": 9}, headers=auth_headers).status_code == 422
 
     done = columns(auth_headers)[2]["id"]
-    client.patch(f"/board/cards/{first['id']}", json={"column_id": done}, headers=auth_headers)
-    response = client.patch(f"/board/cards/{second['id']}", json={"column_id": done, "order": [second["id"], first["id"]]}, headers=auth_headers)
-    assert (response.json()["status"], response.json()["position"]) == ("completed", 0)
+    client.patch(f"/board/service/cards/{first['id']}", json={"column_id": done}, headers=auth_headers)
+    response = client.patch(f"/board/service/cards/{second['id']}", json={"column_id": done, "order": [second["id"], first["id"]]}, headers=auth_headers)
+    assert response.json()["position"] == 0
+    assert client.get(f"/service/get/id/{second['id']}", headers=auth_headers).json()["status"] == "completed"
     assert client.get(f"/service/get/id/{first['id']}", headers=auth_headers).json()["position"] == 1
 
     assert client.post(f"/board/columns/{done}/sort", headers=auth_headers).status_code == 204
@@ -87,12 +88,12 @@ def test_board_is_private(auth_headers, auth_headers_other):
     assert client.put(f"/board/columns/{mine}", json={"name": "X", "status": "pending"}, headers=auth_headers_other).status_code == 404
     assert client.delete(f"/board/columns/{mine}", headers=auth_headers_other).status_code == 404
     assert client.post(f"/board/columns/{mine}/sort", headers=auth_headers_other).status_code == 404
-    assert client.patch(f"/board/cards/{other_card['id']}", json={"column_id": mine}, headers=auth_headers_other).status_code == 404
-    assert client.patch(f"/board/cards/{other_card['id']}", json={"column_id": mine}, headers=auth_headers).status_code == 404
+    assert client.patch(f"/board/service/cards/{other_card['id']}", json={"column_id": mine}, headers=auth_headers_other).status_code == 404
+    assert client.patch(f"/board/service/cards/{other_card['id']}", json={"column_id": mine}, headers=auth_headers).status_code == 404
     assert client.post("/service/register", json={"name": "X", "column_id": mine}, headers=auth_headers_other).status_code == 404
     # ids de outra conta na ordem são ignorados
     own = card(auth_headers)
-    client.patch(f"/board/cards/{own['id']}", json={"column_id": mine, "order": [other_card["id"], own["id"]]}, headers=auth_headers)
+    client.patch(f"/board/service/cards/{own['id']}", json={"column_id": mine, "order": [other_card["id"], own["id"]]}, headers=auth_headers)
     assert client.get(f"/service/get/id/{other_card['id']}", headers=auth_headers_other).json()["position"] is None
 
 
@@ -136,7 +137,7 @@ def test_cards_and_deleted_column_at_the_same_time(auth_headers):
             column = client.post("/board/columns", json={"name": f"Coluna {i}", "status": "pending"}, headers=auth_headers).json()["id"]
             card = client.post("/service/register", json={"name": "Pintura"}, headers=auth_headers).json()["id"]
             calls = [
-                pool.submit(client.patch, f"/board/cards/{card}", json={"column_id": column}, headers=auth_headers),
+                pool.submit(client.patch, f"/board/service/cards/{card}", json={"column_id": column}, headers=auth_headers),
                 pool.submit(client.post, "/service/register", json={"name": "Reboco", "column_id": column}, headers=auth_headers),
                 pool.submit(client.delete, f"/board/columns/{column}", headers=auth_headers),
             ]

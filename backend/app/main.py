@@ -21,6 +21,7 @@ from app.routes.payment import router as payment_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.tax import router as tax_router
 from app.routes.board import router as board_router
+from app.routes.shelf import router as shelf_router
 
 #models
 from app.models.landlord import  Landlord
@@ -75,3 +76,5 @@ app.include_router(payment_router)
 app.include_router(dashboard_router)
 app.include_router(tax_router)
 app.include_router(board_router)
+
+app.include_router(shelf_router)
