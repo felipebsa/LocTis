@@ -106,3 +106,18 @@ def test_filter_property_by_address(auth_headers):
     client.post("/property/register", json={**PROPERTY_PAYLOAD, "address": "Avenida Brasil, 10"}, headers=auth_headers)
     response = client.get("/property/get/all?address=brasil", headers=auth_headers)
     assert len(response.json()["items"]) == 1
+
+
+def test_condominium_groups_units_and_names_them(auth_headers):
+    payload = {"address": "Rua das Flores, 100 - Centro", "cep": "01001000", "kind": "apartment", "status": "available",
+               "condominium": "  Edifício   Aurora ", "extra_data": {"numero": "101", "bloco": "A"}}
+    data = client.post("/property/register", json=payload, headers=auth_headers).json()
+    assert (data["condominium"], data["unit"], data["name"]) == ("Edifício Aurora", "Apto 101, bloco A", "Edifício Aurora, apto 101, bloco A")
+
+    data = client.put(f"/property/update/put/{data['id']}", json={**payload, "condominium": " "}, headers=auth_headers).json()
+    assert (data["condominium"], data["name"]) == (None, "Rua das Flores, 100, apto 101, bloco A")
+
+
+def test_house_number_is_not_repeated_in_the_name(auth_headers):
+    payload = {"address": "Rua das Flores, 7 - Centro", "cep": "01001000", "kind": "house", "status": "available", "extra_data": {"numero": "7"}}
+    assert client.post("/property/register", json=payload, headers=auth_headers).json()["name"] == "Rua das Flores, 7"

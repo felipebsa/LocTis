@@ -15,7 +15,7 @@ class Pagination:
 
     def __init__(
         self,
-        page: int = Query(1, ge=1, description="Página atual (começa em 1)"),
+        page: int = Query(1, ge=1, le=1_000_000, description="Página atual (começa em 1)"),
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Itens por página"),
     ):
         self.page = page

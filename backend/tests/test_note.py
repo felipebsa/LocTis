@@ -92,7 +92,7 @@ def test_other_landlord_cant_see_note(auth_headers, auth_headers_other, created_
     assert client.delete(f"/note/delete/{created['id']}", headers=auth_headers_other).status_code == 404
     assert client.get("/note/get/all", headers=auth_headers_other).json()["items"] == []
 
-def test_deleting_entity_deletes_its_notes(auth_headers, created_client):
+def test_notes_leave_with_their_entity(auth_headers, created_client):
     created = client.post("/note/register", json=note_payload("client", created_client["id"]), headers=auth_headers).json()
     client.delete(f"/client/delete/{created_client['id']}", headers=auth_headers)
     assert client.get(f"/note/get/id/{created['id']}", headers=auth_headers).status_code == 404

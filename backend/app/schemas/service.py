@@ -1,29 +1,32 @@
 from pydantic import BaseModel, ConfigDict, Field
-from datetime import datetime
-from app.core.enums import ServiceStatus
+from datetime import date, datetime
+from typing import Optional
+from app.core.enums import Priority, ServiceStatus
 from app.core.money import MoneyInput
+from app.core.text import SensibleDate, text
+from app.schemas.board import CardFields
 
 class SchemaServiceCreate(BaseModel):
-    property_id: int
-    name: str
-    description: str
-    value: MoneyInput = Field(ge=0)
-    status: ServiceStatus
+    property_id: Optional[int] = None  # vazio: cartão livre, sem imóvel
+    name: text(200, min_length=1)
+    description: text(2000) = ""
+    value: MoneyInput = Field(default=0, ge=0)
+    status: ServiceStatus = ServiceStatus.PENDING
+    column_id: Optional[int] = None  # com a coluna, o status é o dela
+    priority: Priority = Priority.NORMAL
+    due_date: Optional[SensibleDate] = None
 
-class SchemaServiceUpdate(BaseModel):
-    property_id: int
-    name: str
-    description: str
-    value: MoneyInput = Field(ge=0)
-    status: ServiceStatus
+class SchemaServiceUpdate(SchemaServiceCreate):
+    pass
 
 class SchemaServiceStatus(BaseModel):
     status: ServiceStatus
 
-class SchemaServiceResponse(BaseModel):
+class SchemaServiceResponse(CardFields):
     id: int
     landlord_id: int
-    property_id: int
+    property_id: Optional[int]
+    due_date: Optional[date]
     name: str
     description: str
     value: float  # número no JSON; um Decimal viraria texto

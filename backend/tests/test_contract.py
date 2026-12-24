@@ -104,23 +104,6 @@ def test_filter_contracts_by_status_and_client(auth_headers, created_property, c
     response = client.get(f"/contract/get/all?status=pending&client_id={created_client['id']}", headers=auth_headers)
     assert [c["status"] for c in response.json()["items"]] == ["pending"]
 
-def test_delete_property_with_contract_returns_409(auth_headers, created_property, created_client):
-    client.post("/contract/register", json=contract_payload(created_property["id"], created_client["id"]), headers=auth_headers)
-    response = client.delete(f"/property/delete/{created_property['id']}", headers=auth_headers)
-    assert response.status_code == 409
-
-    # o rollback deve manter o imóvel no banco
-    check = client.get(f"/property/get/id/{created_property['id']}", headers=auth_headers)
-    assert check.status_code == 200
-
-def test_delete_client_with_contract_returns_409(auth_headers, created_property, created_client):
-    client.post("/contract/register", json=contract_payload(created_property["id"], created_client["id"]), headers=auth_headers)
-    response = client.delete(f"/client/delete/{created_client['id']}", headers=auth_headers)
-    assert response.status_code == 409
-
-    check = client.get(f"/client/get/id/{created_client['id']}", headers=auth_headers)
-    assert check.status_code == 200
-
 def register(headers, prop, cli, **overrides):
     return client.post("/contract/register", json=contract_payload(prop["id"], cli["id"], **overrides), headers=headers)
 
@@ -153,3 +136,34 @@ def test_contract_value_keeps_cents_and_is_a_number(auth_headers, created_proper
     assert register(auth_headers, created_property, created_client, value=1500.1).json()["value"] == 1500.1
     assert register(auth_headers, created_property, created_client, status="pending", value=0).status_code == 400
     assert register(auth_headers, created_property, created_client, status="pending", value="NaN").status_code == 422
+
+def property_status(headers, prop):
+    return client.get(f"/property/get/id/{prop['id']}", headers=headers).json()["status"]
+
+def test_property_status_follows_the_active_contract(auth_headers, created_property, created_client):
+    draft = register(auth_headers, created_property, created_client, status="pending").json()
+    assert property_status(auth_headers, created_property) == "available"
+
+    client.patch(f"/contract/update/patch/{draft['id']}", json={"status": "active"}, headers=auth_headers)
+    assert property_status(auth_headers, created_property) == "rented"
+
+    client.patch(f"/contract/update/patch/{draft['id']}", json={"status": "terminated"}, headers=auth_headers)
+    assert property_status(auth_headers, created_property) == "available"
+
+    active = register(auth_headers, created_property, created_client).json()
+    assert property_status(auth_headers, created_property) == "rented"
+    client.delete(f"/contract/delete/{active['id']}", headers=auth_headers)
+    assert property_status(auth_headers, created_property) == "available"
+
+def test_moving_a_contract_updates_both_properties(auth_headers, created_property, created_client):
+    other = client.post("/property/register", json={"address": "Rua Nova, 9", "cep": "01001000", "kind": "house", "status": "available"}, headers=auth_headers).json()
+    contract = register(auth_headers, created_property, created_client).json()
+    client.put(f"/contract/update/put/{contract['id']}", json=contract_payload(other["id"], created_client["id"]), headers=auth_headers)
+    assert property_status(auth_headers, created_property) == "available"
+    assert property_status(auth_headers, other) == "rented"
+
+def test_ending_a_contract_keeps_property_in_maintenance(auth_headers, created_property, created_client):
+    contract = register(auth_headers, created_property, created_client).json()
+    client.patch(f"/property/update/patch/{created_property['id']}", json={"status": "maintenance"}, headers=auth_headers)
+    client.patch(f"/contract/update/patch/{contract['id']}", json={"status": "terminated"}, headers=auth_headers)
+    assert property_status(auth_headers, created_property) == "maintenance"

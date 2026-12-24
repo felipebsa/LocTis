@@ -34,9 +34,7 @@ Main technologies:
 
 ### Frontend
 
-The dashboard and the landing page are two separate Next.js applications, and the dashboard reads all of its data from the API. Both share the same visual identity: a street of Brazilian house facades, where each property in the account appears as a house.
-
-I used **v0** and **Claude Code** to prototype the frontend.
+The dashboard and the landing page are two separate Next.js applications, and the dashboard reads all of its data from the API. The landing page and the sign-in screen use a street of Brazilian house facades. The dashboard keeps the brand colors on a neutral layout built around the rents of the month.
 
 ---
 
@@ -63,8 +61,11 @@ This project was built to study concepts used in real backend systems:
 * [x] Protected routes
 * [x] Landlord registration with email format and password length validation (8 characters to 72 bytes)
 * [x] Case-insensitive email
-* [x] Login attempts limited to 10 per email every 15 minutes
+* [x] Limits on login, sign-up and recovery attempts, by account and by network address
 * [x] `GET /auth/me`
+* [x] Password recovery by email, with a single-use link (needs a Resend account)
+* [x] Password change that ends the previous sessions
+* [x] Account deletion, with all of its data
 
 ### Property Management
 
@@ -95,13 +96,24 @@ This project was built to study concepts used in real backend systems:
 * [x] Service CRUD
 * [x] Services by property
 * [x] Services by property and status
+* [x] Board with custom columns, free cards, drag and drop, priority and due date
 * [x] Ownership validation when changing the property
+
+### Rent Payments
+
+* [x] Rents of the month calculated from each contract and its due day
+* [x] Payments with amount and date, one per contract and month
+* [x] Late rents from previous months
+* [x] Payment reminder ready to send on WhatsApp
+* [x] Property status follows its active contract
+* [x] Reminder of the yearly rent adjustment
+* [x] Rent receipt to print or send on WhatsApp
 
 ### Notes
 
 * [x] Notes attached to properties, clients, contracts or services
 * [x] Ownership validation
-* [x] Automatic cleanup when the target record is deleted
+* [x] Hidden while the target record is archived or in the trash, erased with it
 
 ### Infrastructure
 
@@ -110,6 +122,8 @@ This project was built to study concepts used in real backend systems:
 * [x] Docker / Docker Compose
 * [x] Automated tests with pytest
 * [x] Pagination and filtering
+* [x] Request queue sized to the database connections, so simultaneous access does not stop the API
+* [x] Size and time limits for every request
 
 ### Frontend
 
@@ -118,10 +132,13 @@ This project was built to study concepts used in real backend systems:
 * [x] Search, filters and pagination
 * [x] Input masks and validation
 * [x] Dashboard using real API data
-* [x] Financial reports
-* [x] Notifications
-* [x] CSV export
+* [x] Reports on finances, properties, clients, contracts and services, as charts, tables or CSV
+* [x] Home page and reports made of blocks that can be moved, resized and hidden
+* [x] Search across properties, clients and services
 * [x] Excel export (all resources) and import (clients and properties)
+* [x] Properties grouped by category, with the units of each condominium together
+* [x] Property tax (IPTU) and condominium fees in the monthly charge, by who pays them
+* [x] Monthly income tax estimate on rents, based on the Receita Federal table (`backend/app/core/tax.py`, to be reviewed every January)
 * [x] Responsive landing page
 
 ---
@@ -134,6 +151,7 @@ Landlord
 ├── Properties
 ├── Clients
 ├── Contracts  (Property ↔ Client)
+│   └── Payments  (one per month)
 ├── Services   (belong to a Property)
 └── Notes      (point to any of the above)
 ```
@@ -144,7 +162,7 @@ Every resource belongs to exactly one landlord. This ownership relationship is t
 
 ## API
 
-All routes except `/auth/register` and `/auth/login` require:
+All routes except `/auth/register`, `/auth/login`, `/auth/forgot` and `/auth/reset` require:
 
 ```http
 Authorization: Bearer <token>
@@ -161,9 +179,15 @@ http://localhost:8000/docs
 | Auth     | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`                                                                                                                                                                                                                                                                 |
 | Property | `POST /property/register`, `GET /property/get/all`, `GET /property/get/id/{id}`, `GET /property/get/status/{status}`, `PUT /property/update/put/{id}`, `PATCH /property/update/patch/{id}`, `DELETE /property/delete/{id}`                                                                                                |
 | Client   | `POST /client/register`, `GET /client/get/all`, `GET /client/get/id/{id}`, `PUT /client/update/put/{id}`, `DELETE /client/delete/{id}`                                                                                                                                                                                    |
-| Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `DELETE /contract/delete/{id}`                                                    |
+| Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `POST /contract/renew/{id}`, `DELETE /contract/delete/{id}`                                                    |
 | Service  | `POST /service/register`, `GET /service/get/all`, `GET /service/get/id/{id}`, `GET /service/get/status/{status}`, `GET /service/get/property/{property_id}`, `GET /service/get/property/{property_id}/status/{status}`, `PUT /service/update/put/{id}`, `PATCH /service/update/patch/{id}`, `DELETE /service/delete/{id}` |
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
+| Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}`, `POST /payment/register/many`, `POST /payment/undo` |
+| Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents`, `GET /dashboard/rents?start=2026-01-01&end=2026-12-01` |
+| Board    | `GET\|POST /board/columns`, `GET /board/columns/all`, `PUT /board/columns/order`, `PUT\|DELETE /board/columns/{id}`, `POST /board/columns/{id}/sort`, `PATCH /board/{board}/cards`, `PATCH /board/{board}/cards/{id}` |
+| Shelf    | `GET\|POST /shelf`, `POST /shelf/restore`, `POST /shelf/purge`, `DELETE /shelf/trash`. Every `DELETE /{entity}/delete/{id}` only moves the record to the trash |
+| Account  | `PUT /auth/preferences`, `PUT /auth/password`, `POST /auth/delete` |
+| Tax      | `GET /tax?month=2026-12-01` |
 | Excel    | `GET /excel/export`, `GET /excel/template`, `POST /excel/import` |
 
 ### Pagination
@@ -276,7 +300,13 @@ Copy `.env.example` to `.env` and `backend/.env.example` to `backend/.env`, fill
 docker compose up --build -d
 ```
 
-The API container applies pending migrations when it starts.
+The API container applies pending migrations when it starts. The dashboard opens at `http://localhost:3000` and the landing page at `http://localhost:3001`.
+
+To fill a demo account with sample properties, contracts and rents (never in production):
+
+```bash
+docker compose exec api python demo.py
+```
 
 API:
 
@@ -285,6 +315,8 @@ http://localhost:8000/docs
 ```
 
 ### Frontend
+
+Docker already runs the dashboard. To change its code with live reload, stop that container (`docker compose stop web`) and run:
 
 ```bash
 cd frontend
@@ -299,6 +331,8 @@ http://localhost:3000
 ```
 
 ### Landing Page
+
+Docker already runs the landing page. To change it with live reload, stop that container (`docker compose stop landing`) and run:
 
 ```bash
 cd landing
@@ -333,7 +367,12 @@ The API, the dashboard and the landing page are deployed as three separate servi
 | API       | `ALGORITHM`           | `HS256`                                                                     |
 | API       | `TOKEN_EXPIRED`       | Session length in minutes                                                   |
 | API       | `CORS_ORIGINS`        | Dashboard address, such as `https://app.example.com`, with no trailing slash |
+| API       | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | Optional, for password recovery: Resend key, sender on a verified domain and dashboard address |
+| API       | `CLIENT_IP_HEADER`    | Only outside Railway: header in which the hosting proxy writes the visitor's address, such as `x-real-ip`. The proxy must discard the value sent by the visitor |
+| API       | `ENVIRONMENT`         | Only outside Railway: `production`, which turns off `/docs`                 |
 | Dashboard | `NEXT_PUBLIC_API_URL` | API address                                                                 |
+| Dashboard | `NEXT_PUBLIC_SITE_URL` | Landing page address, opened by the logo                                    |
+| Dashboard | `NEXT_PUBLIC_COOKIE_DOMAIN` | Domain shared with the landing page, such as `example.com`, so that it can greet who is signed in |
 | Landing   | `NEXT_PUBLIC_APP_URL` | Dashboard address                                                           |
 | Landing   | `NEXT_PUBLIC_SITE_URL` | Landing page address                                                       |
 
@@ -347,11 +386,11 @@ The project uses a separate database for tests.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pytest
 ```
 
-The project currently has **132 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **232 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
 
 Security-related scenarios include:
 
@@ -376,9 +415,10 @@ Security-related scenarios include:
 * [x] Documentation
 * [x] Frontend integration
 * [x] Landing page
-* [ ] Payments and received-revenue reports
+* [x] Payments and received-revenue reports
 * [x] Production preparation
-* [ ] Password recovery and email confirmation
+* [x] Password recovery
+* [ ] Email confirmation
 
 ---
 
@@ -401,19 +441,17 @@ The first complete version of Nidaris is working, including:
 
 Some features are not part of the current version yet:
 
-* Payment tracking and received revenue are not implemented.
-* Financial data currently represents contracted revenue.
-* The dashboard still uses API records to calculate some data instead of dedicated summary endpoints.
-* Notification state is stored locally in the browser.
+* Payments are recorded by hand; there is no bank or Pix integration.
+* Reports are calculated in the browser from the full lists.
 * Profile editing is not available yet.
-* Sign-up checks the email format but does not send a confirmation message, and there is no password recovery.
+* Sign-up checks the email format but does not send a confirmation message.
 * The login attempt count is kept in memory, so it resets on restart and is not shared between API instances.
 * A contract's status does not change by itself when its end date passes.
 
 ### Next Steps
 
-* Payment tracking and received-revenue reports
-* Dedicated summary endpoints for the dashboard
+* Receipts, yearly adjustment and contract renewal
+* Property tax, condominium fee and income tax guidance
 * Event and change history
 * Profile editing
-* Password recovery and email confirmation
+* Email confirmation

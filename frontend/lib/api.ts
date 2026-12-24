@@ -2,7 +2,7 @@
 // Configure a URL em .env.local: NEXT_PUBLIC_API_URL=http://localhost:8000
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
-const TOKEN_KEY = 'loctis_token'
+export const TOKEN_KEY = 'loctis_token'
 
 // ---------- token ----------
 export const token = {
@@ -29,17 +29,32 @@ export class ApiError extends Error {
 const TRANSLATIONS: Record<string, string> = {
   'Invalid credentials': 'E-mail ou senha incorretos',
   'Too many login attempts': 'Muitas tentativas de login. Espere 15 minutos e tente de novo.',
+  'Wrong password': 'A senha atual não confere.',
+  'Too many requests': 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  'Request too large': 'O texto ou arquivo enviado é grande demais.',
+  'Request timeout': 'O envio demorou demais. Confira a internet e tente de novo.',
   'Email already registered': 'Este e-mail já está cadastrado',
   'CPF already registered for this landlord': 'Já existe um cliente com este CPF',
   'Property not found': 'Imóvel não encontrado',
   'Client not found': 'Cliente não encontrado',
   'Contract not found': 'Contrato não encontrado',
   'Service not found': 'Serviço não encontrado',
+  'Column not found': 'Coluna não encontrada',
+  'Last column of this status': 'O quadro precisa de pelo menos uma coluna com este significado. Crie outra antes.',
+  'Too many columns': 'O quadro já tem 20 colunas, que é o máximo.',
   'Note not found': 'Nota não encontrada',
+  'Payment not found': 'Pagamento não encontrado',
+  'Rent already received in this month': 'O aluguel deste mês já foi marcado como recebido.',
+  'Contract has no rent in this month': 'Este contrato não tem aluguel nesse mês.',
+  'paid_at cannot be in the future': 'A data do pagamento não pode ser no futuro.',
+  'Invalid or expired reset link': 'Este link já foi usado ou passou do prazo. Peça outro.',
+  'Password recovery is not available': 'A recuperação de senha por e-mail ainda não está ligada. Fale com o suporte.',
   'not exist this property id': 'Imóvel inválido',
   'not exist this client id': 'Cliente inválido',
-  'Property has contracts or services linked to it': 'Este imóvel tem contratos ou serviços vinculados. Remova-os antes de excluir.',
-  'Client has contracts linked to it': 'Este cliente tem contratos vinculados. Remova-os antes de excluir.',
+  'Record not found': 'Algo mudou em outra aba ou aparelho. Recarregue a página e tente de novo.',
+  'CPF belongs to an archived client': 'Este CPF é de um cliente arquivado. Restaure em Configurações, Arquivados.',
+  'CPF belongs to a client in the trash': 'Este CPF é de um cliente que está na Lixeira. Restaure ou apague em Configurações, Lixeira.',
+  'Only an active or expired contract can be renewed': 'Só dá para renovar um contrato ativo ou vencido.',
   'An active contract cannot have an end_date in the past': 'Este contrato já terminou. Mude o status para Vencido ou Encerrado.',
   'Property already has an active contract in this period': 'Este imóvel já tem um contrato ativo nesse período.',
   'Invalid data: end_date must be greater than start_date and value must be greater than zero.':
@@ -145,7 +160,9 @@ export function importSpreadsheet(file: File) {
 // ---------- tipos (espelham os schemas Pydantic do backend) ----------
 export type Page<T> = { items: T[]; page_atual: number; page_max: number; total: number }
 
-export type User = { id: number; name: string; email: string; created_at: string }
+export type PaginaComBlocos = 'inicio' | 'financeiro' | 'imoveis' | 'clientes' | 'contratos' | 'servicos' | 'menu'
+export type BlocoSalvo = { id: string; visible: boolean; size: number }
+export type User = { id: number; name: string; email: string; preferences: Partial<Record<PaginaComBlocos, BlocoSalvo[]>> | null; created_at: string }
 
 export type NoteEntityType = 'property' | 'client' | 'contract' | 'service'
 
@@ -158,8 +175,77 @@ export type Note = {
   created_at: string
 }
 
-export type Contract = {
+export type Payment = { id: number; contract_id: number; month: string; amount: number; charges: number; paid_at: string }
+
+// Aluguel de um contrato em um mês, calculado pela API
+export type Rent = {
+  contract_id: number
+  property_id: number
+  property_name: string
+  priority: number
+  client_id: number
+  client_name: string
+  client_phone: string | null
+  month: string
+  due_date: string
+  value: number // total a cobrar, já com os encargos
+  charges: number
+  charges_label: string | null
+  status: 'paid' | 'late' | 'open'
+  payment_id: number | null
+  paid_at: string | null
+}
+
+export type Dashboard = {
+  month: string
+  rents: Rent[]
+  previous_late: Rent[]
+  ending_contracts: { id: number; property_id: number; property_name: string; client_id: number; client_name: string; end_date: string }[]
+  adjustments: { id: number; property_id: number; property_name: string; client_name: string; date: string; index: string | null }[]
+  pending_services: { id: number; name: string; property_name: string | null; priority: number; due_date: string | null }[]
+  vacant_properties: { id: number; name: string; priority: number }[]
+  counts: { properties: number; clients: number; contracts: number; services: number }
+}
+
+// Conta do carnê-leão de um mês, feita pela API (backend/app/core/tax.py)
+export type MonthlyTax = {
+  table_year: number
+  deadline: string
+  rent: number
+  owner_costs: number
+  income: number
+  discount: number
+  base: number
+  rate: number
+  tax_before_reduction: number
+  reduction: number
+  tax: number
+  minimum_payment: number
+}
+
+export type Tax = {
+  month: string
+  payments: { contract_id: number; property_id: number; property_name: string; client_id: number; client_name: string; payer: 'person' | 'company'; rent: number; owner_costs: number }[]
+  company_rent: number
+  monthly_tax: MonthlyTax | null
+  consumption_tax: { rented_properties: number; yearly_rent: number; properties_limit: number; yearly_rent_limit: number; applies: boolean }
+}
+
+// Lugar no quadro e situação de guarda, iguais em imóveis, clientes, contratos e serviços
+export type Shelf = 'archive' | 'trash'
+export type Cartao = {
   id: number
+  column_id: number | null
+  position: number | null // null enquanto ninguém arrastou
+  priority: number
+  shelf: Shelf | null // null: em uso
+  created_at: string
+}
+
+export type ShelfType = NoteEntityType | 'note'
+export type Guardado = { type: ShelfType; id: number; name: string; detail: string; shelved_at: string; contracts: number; services: number; payments: number }
+
+export type Contract = Cartao & {
   property_id: number
   client_id: number
   value: number
@@ -167,5 +253,4 @@ export type Contract = {
   end_date: string
   status: 'active' | 'pending' | 'expired' | 'terminated'
   extra_data: Record<string, unknown> | null
-  created_at: string
 }

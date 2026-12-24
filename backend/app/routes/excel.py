@@ -1,6 +1,7 @@
 from io import BytesIO
 import re
 import unicodedata
+from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -9,8 +10,10 @@ from openpyxl.styles import Font
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus
+from app.core.enums import ContractStatus, PropertyKind, PropertyStatus, ServiceStatus, Shelf
 from app.core.security import get_current_user
+from app.core.tenant import in_use, not_in_trash
+from app.core.text import CONTROL_CHARACTERS
 from app.database import get_db
 from app.models.client import Client
 from app.models.contract import Contract
@@ -21,7 +24,10 @@ router = APIRouter(prefix="/excel", tags=["excel"])
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UNZIPPED_BYTES = 40 * 1024 * 1024  # .xlsx é um zip: um arquivo pequeno pode abrir em gigabytes
 MAX_IMPORT_ROWS = 5000
+MAX_READ_ROWS = 20_000  # contando as vazias
+MAX_CELL_TEXT = 300
 
 # rótulos em português (os mesmos do frontend)
 KIND_LABEL = {
@@ -50,7 +56,16 @@ SERVICE_STATUS_LABEL = {
 }
 
 CLIENT_HEADERS = ["Nome", "CPF/CNPJ", "E-mail", "Telefone"]
-PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status"]
+PROPERTY_HEADERS = ["Endereço", "CEP", "Tipo", "Status", "Condomínio", "Unidade", "Bloco"]
+CONTRACT_HEADERS = ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "Início", "Término", "Status"]
+SERVICE_HEADERS = ["Imóvel", "Nome", "Descrição", "Valor", "Status"]
+
+
+def _plain(value):
+    """Só tipos que a planilha aceita, sem caracteres de controle."""
+    if isinstance(value, (dict, list)):
+        value = str(value)
+    return CONTROL_CHARACTERS.sub("", value) if isinstance(value, str) else value
 
 
 def _add_sheet(wb: Workbook, title: str, headers: list[str], rows: list[list]):
@@ -59,7 +74,11 @@ def _add_sheet(wb: Workbook, title: str, headers: list[str], rows: list[list]):
     for cell in ws[1]:
         cell.font = Font(bold=True)
     for row in rows:
-        ws.append(row)
+        ws.append([_plain(value) for value in row])
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            if cell.data_type == "f":  # texto que começa com "=" é texto, não fórmula
+                cell.data_type = "s"
     for i, header in enumerate(headers, start=1):
         width = max([len(str(header))] + [len(str(r[i - 1] or "")) for r in rows])
         ws.column_dimensions[ws.cell(1, i).column_letter].width = min(width + 2, 60)
@@ -80,25 +99,26 @@ def _xlsx_response(wb: Workbook, filename: str) -> StreamingResponse:
 @router.get("/export")
 def export_xlsx(db: Session = Depends(get_db), cl=Depends(get_current_user)):
     """Planilha com uma aba por recurso, só com os dados do locador logado."""
-    props = db.execute(select(Property).where(Property.landlord_id == cl.id).order_by(Property.id)).scalars().all()
-    clients = db.execute(select(Client).where(Client.landlord_id == cl.id).order_by(Client.id)).scalars().all()
-    contracts = db.execute(select(Contract).where(Contract.landlord_id == cl.id).order_by(Contract.id)).scalars().all()
-    services = db.execute(select(Service).where(Service.landlord_id == cl.id).order_by(Service.id)).scalars().all()
+    props = db.execute(select(Property).where(in_use(Property, cl.id)).order_by(Property.id)).scalars().all()
+    clients = db.execute(select(Client).where(in_use(Client, cl.id)).order_by(Client.id)).scalars().all()
+    contracts = db.execute(select(Contract).where(in_use(Contract, cl.id)).order_by(Contract.id)).scalars().all()
+    services = db.execute(select(Service).where(in_use(Service, cl.id)).order_by(Service.id)).scalars().all()
 
-    prop_by_id = {p.id: p.address for p in props}
+    prop_by_id = {p.id: p.name if p.condominium else p.address for p in props}
     client_by_id = {c.id: c for c in clients}
 
     wb = Workbook()
     wb.remove(wb.active)
     _add_sheet(wb, "Imóveis", PROPERTY_HEADERS,
-               [[p.address, p.cep, KIND_LABEL[p.kind], PROPERTY_STATUS_LABEL[p.status]] for p in props])
+               [[p.address, p.cep, KIND_LABEL[p.kind], PROPERTY_STATUS_LABEL[p.status], p.condominium,
+                 (p.extra_data or {}).get("numero"), (p.extra_data or {}).get("bloco")] for p in props])
     _add_sheet(wb, "Clientes", CLIENT_HEADERS,
                [[c.name, c.cpf, c.email, c.phone] for c in clients])
-    _add_sheet(wb, "Contratos", ["Imóvel", "Cliente", "CPF do cliente", "Valor mensal", "Início", "Término", "Status"],
+    _add_sheet(wb, "Contratos", CONTRACT_HEADERS,
                [[prop_by_id.get(c.property_id), client_by_id[c.client_id].name if c.client_id in client_by_id else None,
                  client_by_id[c.client_id].cpf if c.client_id in client_by_id else None,
                  c.value, c.start_date.date(), c.end_date.date(), CONTRACT_STATUS_LABEL[c.status]] for c in contracts])
-    _add_sheet(wb, "Serviços", ["Imóvel", "Nome", "Descrição", "Valor", "Status"],
+    _add_sheet(wb, "Serviços", SERVICE_HEADERS,
                [[prop_by_id.get(s.property_id), s.name, s.description, s.value, SERVICE_STATUS_LABEL[s.status]] for s in services])
     return _xlsx_response(wb, "nidaris-dados.xlsx")
 
@@ -109,7 +129,7 @@ def import_template(cl=Depends(get_current_user)):
     wb = Workbook()
     wb.remove(wb.active)
     _add_sheet(wb, "Clientes", CLIENT_HEADERS, [["Maria da Silva", "12345678900", "maria@email.com", "11999998888"]])
-    _add_sheet(wb, "Imóveis", PROPERTY_HEADERS, [["Rua das Flores, 123 - Centro, São Paulo/SP", "01001000", "Apartamento", "Disponível"]])
+    _add_sheet(wb, "Imóveis", PROPERTY_HEADERS, [["Rua das Flores, 123 - Centro, São Paulo/SP", "01001000", "Apartamento", "Disponível", "Edifício Aurora", "101", "A"]])
     ws = wb.create_sheet("Instruções")
     for line in [
         "Preencha as abas Clientes e Imóveis a partir da linha 2 (apague o exemplo).",
@@ -120,7 +140,8 @@ def import_template(cl=Depends(get_current_user)):
         "CEP: opcional, 8 dígitos, com ou sem hífen.",
         "Tipo: opcional (deduzido pelo nome: galpão, sala, casa). Valores: " + ", ".join(KIND_LABEL.values()),
         "Status: opcional (com locatário vira Alugado). Valores: " + ", ".join(PROPERTY_STATUS_LABEL.values()),
-        "Endereço já cadastrado é ignorado, então importar de novo não duplica.",
+        "Condomínio, Unidade e Bloco: opcionais. Imóveis com o mesmo condomínio ficam juntos no painel.",
+        "Endereço já cadastrado (com a mesma unidade) é ignorado, então importar de novo não duplica.",
     ]:
         ws.append([line])
     ws.column_dimensions["A"].width = 90
@@ -132,7 +153,7 @@ def _text(value) -> str:
         return ""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    return str(value).strip()
+    return CONTROL_CHARACTERS.sub("", str(value)).strip()
 
 
 def _digits(value) -> str:
@@ -197,12 +218,18 @@ COLUMNS = {
     "phone": {"telefone", "celular", "fone"},
     "rent": {"valor aluguel", "aluguel", "valor do aluguel"},
     "iptu": {"iptu"},
+    "condominium": {"condominio", "nome do condominio", "predio", "edificio"},
+    "unit": {"unidade", "apartamento", "apto"},
+    "block": {"bloco", "torre"},
 }
 
 
 def _find_header(ws):
     """Procura a linha de cabeçalho nas 10 primeiras linhas. Retorna (linha, {campo: índice da coluna})."""
     for line, row in enumerate(ws.iter_rows(min_row=1, max_row=10, values_only=True), start=1):
+        # abas do arquivo exportado que não têm cadastro novo de cliente nem de imóvel
+        if [_text(cell) for cell in row or () if cell is not None] in (CONTRACT_HEADERS, SERVICE_HEADERS):
+            return None, {}
         cols = {}
         for idx, cell in enumerate(row or ()):
             k = _key(cell)
@@ -227,6 +254,13 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Arquivo maior que 5 MB")
     try:
+        with ZipFile(BytesIO(content)) as package:
+            unzipped = sum(item.file_size for item in package.infolist())
+    except BadZipFile:
+        raise HTTPException(status_code=400, detail="Arquivo inválido: envie uma planilha .xlsx")
+    if unzipped > MAX_UNZIPPED_BYTES:
+        raise HTTPException(status_code=413, detail="Planilha grande demais. Divida em arquivos menores.")
+    try:
         wb = load_workbook(BytesIO(content), read_only=True, data_only=True)
     except Exception:
         raise HTTPException(status_code=400, detail="Arquivo inválido: envie uma planilha .xlsx")
@@ -243,9 +277,17 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
         )
 
     result = {"clientes_criados": 0, "imoveis_criados": 0, "ignorados": 0, "erros": []}
-    known_docs = set(db.execute(select(Client.cpf).where(Client.landlord_id == cl.id)).scalars())
-    known_addresses = {_key(a) for a in db.execute(select(Property.address).where(Property.landlord_id == cl.id)).scalars()}
-    total_rows = 0
+    known_docs = dict(db.execute(select(Client.cpf, Client.shelf).where(Client.landlord_id == cl.id)).all())
+    known_addresses = set()
+
+    def remember(address, extra):
+        """Sem unidade, o endereço basta para reconhecer o imóvel; com ela, só a mesma unidade é repetida."""
+        extra = extra or {}
+        known_addresses.update({_key(address), (_key(address), _key(extra.get("numero")), _key(extra.get("bloco")))})
+
+    for address, extra in db.execute(select(Property.address, Property.extra_data).where(not_in_trash(Property, cl.id))):
+        remember(address, extra)
+    total_rows = read_rows = 0
 
     for ws, header_line, cols in sheets:
         sheet = ws.title
@@ -255,6 +297,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
             return row[idx] if idx is not None and idx < len(row) else None
 
         for line, row in enumerate(ws.iter_rows(min_row=header_line + 1, values_only=True), start=header_line + 1):
+            read_rows += 1
+            if read_rows > MAX_READ_ROWS:
+                result["erros"].append({"aba": sheet, "linha": line, "erro": f"Só as primeiras {MAX_READ_ROWS} linhas do arquivo são lidas"})
+                break
             row = list(row or ())
             if not any(_text(c) for c in row):
                 continue
@@ -263,7 +309,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                 result["erros"].append({"aba": sheet, "linha": line, "erro": f"Limite de {MAX_IMPORT_ROWS} linhas atingido"})
                 break
 
-            errors = []
+            errors = ["Texto muito longo"] if any(len(_text(get(row, field))) > MAX_CELL_TEXT for field in cols) else []
             new_client = new_property = None
 
             # ---- cliente (locatário) ----
@@ -278,6 +324,8 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                     errors.append("E-mail inválido")
                 elif phone and len(phone) not in (10, 11):
                     errors.append("Telefone deve ter DDD + 8 ou 9 dígitos")
+                elif known_docs.get(doc):
+                    errors.append(f"{name} já existe e está " + ("na Lixeira" if known_docs[doc] == Shelf.TRASH else "nos Arquivados") + ". Restaure em Configurações")
                 elif doc not in known_docs:
                     new_client = Client(landlord_id=cl.id, name=name, cpf=doc, email=email or None, phone=phone or None)
 
@@ -285,6 +333,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
             address = _text(get(row, "address"))
             if "address" in cols and address:
                 cep = _digits(get(row, "cep"))
+                unit, block = _text(get(row, "unit")), _text(get(row, "block"))
+                # em planilhas de locação a coluna Condomínio costuma ser a taxa em reais, não o nome
+                fee = _money(get(row, "condominium"))
+                condominium = "" if fee is not None else " ".join(_text(get(row, "condominium")).split())
                 kind = _parse_choice(get(row, "kind"), KIND_LABEL) if _text(get(row, "kind")) else _guess_kind(address)
                 if _text(get(row, "status")):
                     status = _parse_choice(get(row, "status"), PROPERTY_STATUS_LABEL)
@@ -298,8 +350,10 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                     errors.append("Tipo inválido. Use: " + ", ".join(KIND_LABEL.values()))
                 elif status is None:
                     errors.append("Status inválido. Use: " + ", ".join(PROPERTY_STATUS_LABEL.values()))
-                elif _key(address) not in known_addresses:
-                    extra = {}
+                elif len(condominium) > 120:
+                    errors.append("Nome do condomínio muito longo")
+                elif ((_key(address), _key(unit), _key(block)) if unit else _key(address)) not in known_addresses:
+                    extra = {k: v for k, v in {"numero": unit, "bloco": block, "condominio": fee}.items() if v}
                     rent, iptu = _money(get(row, "rent")), _money(get(row, "iptu"))
                     if rent:
                         extra["valor_aluguel"] = rent
@@ -307,7 +361,7 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                         extra["iptu"] = iptu
                     if name:
                         extra["locatario"] = name
-                    new_property = Property(landlord_id=cl.id, address=address, cep=cep, kind=kind, status=status,
+                    new_property = Property(landlord_id=cl.id, address=address, cep=cep, kind=kind, status=status, condominium=condominium or None,
                                             extra_data=extra or None)
             elif "address" in cols and "name" not in cols:
                 errors.append("Endereço obrigatório")
@@ -317,11 +371,11 @@ def import_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db), cl=
                 continue
             if new_client:
                 db.add(new_client)
-                known_docs.add(new_client.cpf)
+                known_docs[new_client.cpf] = None
                 result["clientes_criados"] += 1
             if new_property:
                 db.add(new_property)
-                known_addresses.add(_key(new_property.address))
+                remember(new_property.address, new_property.extra_data)
                 result["imoveis_criados"] += 1
             if not new_client and not new_property:
                 result["ignorados"] += 1  # já existia
