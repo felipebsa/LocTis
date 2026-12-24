@@ -1,14 +1,14 @@
+# Nidaris
+
+[Português](README.pt-BR.md)
+
 <p align="center">
-
   <img src=".github/assets/banner-nidaris.png" alt="Nidaris: a casa dos seus aluguéis" width="100%">
-
 </p>
 
 **Status:** full stack working: backend (API, authentication, multi-tenancy, migrations, tests, Docker), web dashboard and landing page.
 
 Multi-tenant SaaS for landlords and small property managers to manage properties, clients, contracts, services and notes through a REST API, web dashboard and landing page.
-
----
 
 ## Overview
 
@@ -19,8 +19,6 @@ Each landlord has an isolated workspace: properties, clients, contracts, service
 Every query is scoped to the authenticated landlord's `landlord_id`, and operations that reference other records also verify that those records belong to the same landlord.
 
 The project was developed **backend-first**, with the API and core backend architecture built before integrating the web dashboard.
-
----
 
 ## How this project was built
 
@@ -36,8 +34,6 @@ Main technologies:
 
 The dashboard and the landing page are two separate Next.js applications, and the dashboard reads all of its data from the API. The landing page and the sign-in screen use a street of Brazilian house facades. The dashboard keeps the brand colors on a neutral layout built around the rents of the month.
 
----
-
 ## Goals
 
 This project was built to study concepts used in real backend systems:
@@ -49,8 +45,6 @@ This project was built to study concepts used in real backend systems:
 * Dockerized development
 * Modular project structure
 * Connecting a frontend application to a real API
-
----
 
 ## Features
 
@@ -149,8 +143,6 @@ This project was built to study concepts used in real backend systems:
 * [x] Light and dark mode, brightness, text size and animations that can be turned off
 * [x] Responsive landing page
 
----
-
 ## Domain Model
 
 ```text
@@ -165,8 +157,6 @@ Landlord
 ```
 
 Every resource belongs to exactly one landlord. This ownership relationship is the foundation of the project's multi-tenant data isolation.
-
----
 
 ## API
 
@@ -225,8 +215,6 @@ List endpoints support resource-specific filters such as status, property, clien
 
 Filters can be combined with pagination.
 
----
-
 ## Tech Stack
 
 ### Backend
@@ -252,8 +240,6 @@ Filters can be combined with pagination.
 
 * Docker
 * Docker Compose
-
----
 
 ## Project Structure
 
@@ -292,8 +278,6 @@ landing/
 ├── content/        # page markup and SVG illustrations
 └── public/js/      # scroll-driven scenes
 ```
-
----
 
 ## Local Development
 
@@ -362,8 +346,6 @@ http://localhost:3001
 
 Set `NEXT_PUBLIC_APP_URL` in `landing/` to the dashboard address so that the sign-in and sign-up buttons open it.
 
----
-
 ## Deployment
 
 The API, the dashboard and the landing page are deployed as three separate services. Deploy them in this order, because each one needs the address of the one before it.
@@ -392,8 +374,6 @@ The API, the dashboard and the landing page are deployed as three separate servi
 
 Next.js reads the `NEXT_PUBLIC_` variables during the build, so rebuild after changing them.
 
----
-
 ## Running the Tests
 
 The tests need their own PostgreSQL database, because they delete and recreate every table. Create an empty one and set its address in `backend/.env.test`:
@@ -419,8 +399,6 @@ Security-related scenarios include:
 * contract date validation;
 * ownership validation of related resources.
 
----
-
 ## Roadmap
 
 * [x] Base project architecture
@@ -440,8 +418,6 @@ Security-related scenarios include:
 * [x] Password recovery
 * [x] Archive, trash and boards
 * [ ] Email confirmation
-
----
 
 ## Current Status
 
