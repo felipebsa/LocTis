@@ -1,13 +1,14 @@
-// "Deixe com a sua cara": o painel de exemplo muda de modo, de cor e de blocos.
+// "Deixe com a sua cara": o painel de exemplo muda de modo, de brilho e de blocos.
 // Até a pessoa mexer, ele troca de aparência sozinho enquanto está na tela.
 (() => {
   const secao = document.querySelector('#jeito'), mini = document.querySelector('#mini'), grade = document.querySelector('#blocos'), fala = document.querySelector('#jeito-fala')
   const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches
-  const radio = (nome, valor) => secao.querySelector(`[name=${nome}][value=${valor}]`)
+  const radio = valor => secao.querySelector(`[name=j-modo][value=${valor}]`), brilho = document.querySelector('#j-brilho')
 
   function aplicar() {
     mini.dataset.modo = secao.querySelector('[name=j-modo]:checked').value
-    mini.dataset.cor = secao.querySelector('[name=j-cor]:checked').value
+    mini.style.setProperty('--luz', Math.max(0, (brilho.value - 50) / 50))
+    mini.style.setProperty('--sombra', Math.max(0, (50 - brilho.value) / 50))
     for (const c of secao.querySelectorAll('[type=checkbox]')) grade.querySelector(`[data-b=${c.value}]`).hidden = !c.checked
   }
 
@@ -22,18 +23,20 @@
     }
   }
 
-  const LOOKS = [['escuro', 'petroleo'], ['claro', 'ameixa'], ['escuro', 'barro'], ['claro', 'verde'], ['claro', 'petroleo']]
+  const LOOKS = [['escuro', 50], ['escuro', 0], ['escuro', 100], ['claro', 10], ['claro', 50]]
   let passo = 0, relogio = 0, mexeu = calmo
   const parar = () => { mexeu = true; clearInterval(relogio) }
   secao.addEventListener('change', () => { parar(); comMovimento(aplicar) })
+  brilho.addEventListener('input', () => { parar(); aplicar() })
   secao.addEventListener('pointerdown', parar)
   secao.addEventListener('keydown', parar)
   new IntersectionObserver(([e]) => {
     clearInterval(relogio)
     if (!e.isIntersecting || mexeu) return
     relogio = setInterval(() => {
-      const [modo, cor] = LOOKS[passo++ % LOOKS.length]
-      radio('j-modo', modo).checked = radio('j-cor', cor).checked = true
+      const [modo, nivel] = LOOKS[passo++ % LOOKS.length]
+      radio(modo).checked = true
+      brilho.value = nivel
       aplicar()
     }, 2600)
   }, { threshold: .5 }).observe(mini)
