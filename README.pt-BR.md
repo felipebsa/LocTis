@@ -10,6 +10,20 @@
 
 SaaS multi-tenant pra proprietários e pequenos administradores de imóveis cuidarem de imóveis, clientes, contratos, serviços e notas por uma API REST, um painel web e uma landing page.
 
+## Telas
+
+Os dados são fictícios. A primeira tela mostra os aluguéis do mês e o que precisa ser resolvido.
+
+![Página inicial com os aluguéis do mês](.github/assets/screenshots/home.png)
+
+| Imóveis por prédio e tipo | Serviços em um quadro |
+|---|---|
+| ![Imóveis por prédio e tipo](.github/assets/screenshots/properties.png) | ![Serviços em um quadro](.github/assets/screenshots/services.png) |
+
+| Relatórios financeiros | Landing page |
+|---|---|
+| ![Relatórios financeiros](.github/assets/screenshots/reports.png) | ![Landing page](.github/assets/screenshots/landing.png) |
+
 ## Visão geral
 
 O Nidaris (antes chamado LocTis) é um projeto feito pra proprietários independentes e pequenos administradores cuidarem de imóveis, clientes e contratos em um lugar só.
