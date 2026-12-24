@@ -72,14 +72,14 @@ This project was built to study concepts used in real backend systems:
 * [x] Property CRUD
 * [x] Residential and commercial properties
 * [x] Custom property fields using JSONB
-* [x] Protection against deleting properties with linked contracts or services
+* [x] Deleting a property also moves its contracts and services to the trash
 
 ### Client Management
 
 * [x] Client CRUD
 * [x] Optional email and phone
 * [x] Duplicate CPF validation per landlord
-* [x] Protection against deleting clients with linked contracts
+* [x] Deleting a client also moves its contracts to the trash
 
 ### Contract Management
 
@@ -96,7 +96,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Service CRUD
 * [x] Services by property
 * [x] Services by property and status
-* [x] Board with custom columns, free cards, drag and drop, priority and due date
+* [x] Priority and due date
 * [x] Ownership validation when changing the property
 
 ### Rent Payments
@@ -108,6 +108,13 @@ This project was built to study concepts used in real backend systems:
 * [x] Property status follows its active contract
 * [x] Reminder of the yearly rent adjustment
 * [x] Rent receipt to print or send on WhatsApp
+
+### Boards, Archive and Trash
+
+* [x] Boards for properties, clients, contracts and services, with custom columns and drag and drop
+* [x] Archive: takes a record out of the lists and keeps its payments in the reports
+* [x] Trash: deleting only moves a record there, and restoring brings back what was removed with it
+* [x] Actions on several records at once
 
 ### Notes
 
@@ -139,6 +146,7 @@ This project was built to study concepts used in real backend systems:
 * [x] Properties grouped by category, with the units of each condominium together
 * [x] Property tax (IPTU) and condominium fees in the monthly charge, by who pays them
 * [x] Monthly income tax estimate on rents, based on the Receita Federal table (`backend/app/core/tax.py`, to be reviewed every January)
+* [x] Light and dark mode, brightness, text size and animations that can be turned off
 * [x] Responsive landing page
 
 ---
@@ -162,7 +170,7 @@ Every resource belongs to exactly one landlord. This ownership relationship is t
 
 ## API
 
-All routes except `/auth/register`, `/auth/login`, `/auth/forgot` and `/auth/reset` require:
+All routes except `/health`, `/auth/register`, `/auth/login`, `/auth/forgot` and `/auth/reset` require:
 
 ```http
 Authorization: Bearer <token>
@@ -176,14 +184,14 @@ http://localhost:8000/docs
 
 | Resource | Endpoints                                                                                                                                                                                                                                                                                                                 |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth     | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`                                                                                                                                                                                                                                                                 |
+| Auth     | `POST /auth/register`, `POST /auth/login`, `POST /auth/forgot`, `POST /auth/reset`, `GET /auth/me`                                                                                                                                                                                                                                                                 |
 | Property | `POST /property/register`, `GET /property/get/all`, `GET /property/get/id/{id}`, `GET /property/get/status/{status}`, `PUT /property/update/put/{id}`, `PATCH /property/update/patch/{id}`, `DELETE /property/delete/{id}`                                                                                                |
 | Client   | `POST /client/register`, `GET /client/get/all`, `GET /client/get/id/{id}`, `PUT /client/update/put/{id}`, `DELETE /client/delete/{id}`                                                                                                                                                                                    |
 | Contract | `POST /contract/register`, `GET /contract/get/all`, `GET /contract/get/id/{id}`, `GET /contract/get/status/{status}`, `GET /contract/get/property/{property_id}`, `PUT /contract/update/put/{id}`, `PATCH /contract/update/patch/{id}`, `POST /contract/renew/{id}`, `DELETE /contract/delete/{id}`                                                    |
 | Service  | `POST /service/register`, `GET /service/get/all`, `GET /service/get/id/{id}`, `GET /service/get/status/{status}`, `GET /service/get/property/{property_id}`, `GET /service/get/property/{property_id}/status/{status}`, `PUT /service/update/put/{id}`, `PATCH /service/update/patch/{id}`, `DELETE /service/delete/{id}` |
 | Note     | `POST /note/register`, `GET /note/get/all`, `GET /note/get/id/{id}`, `GET /note/get/entity/{entity_type}/{entity_id}`, `PUT /note/update/put/{id}`, `DELETE /note/delete/{id}`                                                                                                                                            |
 | Payment  | `POST /payment/register`, `GET /payment/get/all`, `DELETE /payment/delete/{id}`, `POST /payment/register/many`, `POST /payment/undo` |
-| Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents`, `GET /dashboard/rents?start=2026-01-01&end=2026-12-01` |
+| Dashboard | `GET /dashboard?month=2026-12-01`, `GET /dashboard/property/{property_id}/rents`, `GET /dashboard/client/{client_id}/rents`, `GET /dashboard/rents?start=2026-01-01&end=2026-12-01` |
 | Board    | `GET\|POST /board/columns`, `GET /board/columns/all`, `PUT /board/columns/order`, `PUT\|DELETE /board/columns/{id}`, `POST /board/columns/{id}/sort`, `PATCH /board/{board}/cards`, `PATCH /board/{board}/cards/{id}` |
 | Shelf    | `GET\|POST /shelf`, `POST /shelf/restore`, `POST /shelf/purge`, `DELETE /shelf/trash`. Every `DELETE /{entity}/delete/{id}` only moves the record to the trash |
 | Account  | `PUT /auth/preferences`, `PUT /auth/password`, `POST /auth/delete` |
@@ -253,10 +261,15 @@ Filters can be combined with pagination.
 backend/
 ├── app/
 │   ├── core/
-│   │   ├── enums.py
-│   │   ├── pagination.py
-│   │   ├── security.py
-│   │   └── tenant.py
+│   │   ├── security.py       # passwords and JWT
+│   │   ├── tenant.py         # isolation between landlords
+│   │   ├── rent.py           # rents of the month
+│   │   ├── tax.py            # income tax estimate
+│   │   ├── shelf.py          # archive and trash
+│   │   ├── board.py          # board columns and cards
+│   │   ├── login_limit.py    # limits on login attempts
+│   │   ├── request_queue.py  # queue sized to the database connections
+│   │   └── ...
 │   ├── models/
 │   ├── routes/
 │   ├── schemas/
@@ -264,6 +277,7 @@ backend/
 │   └── main.py
 ├── tests/
 ├── alembic/
+├── demo.py               # sample data for a demo account
 ├── alembic.ini
 ├── Dockerfile
 └── requirements.txt
@@ -290,8 +304,8 @@ landing/
 * Docker Compose
 
 ```bash
-git clone https://github.com/felipebsa/loctis.git
-cd loctis
+git clone https://github.com/felipebsa/Nidaris.git
+cd Nidaris
 ```
 
 Copy `.env.example` to `.env` and `backend/.env.example` to `backend/.env`, fill in the values and run:
@@ -382,7 +396,13 @@ Next.js reads the `NEXT_PUBLIC_` variables during the build, so rebuild after ch
 
 ## Running the Tests
 
-The project uses a separate database for tests.
+The tests need their own PostgreSQL database, because they delete and recreate every table. Create an empty one and set its address in `backend/.env.test`:
+
+```text
+DATABASE_URL_TEST=postgresql://user:password@localhost:5433/nidaris_test
+```
+
+The other variables come from `backend/.env`.
 
 ```bash
 cd backend
@@ -390,7 +410,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The project currently has **232 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, pagination, filtering, notes and other API behavior.
+The project currently has **247 tests** covering authentication, sign-up validation, CRUD operations, multi-tenant isolation, business rules, rent payments, taxes, boards, archive and trash, Excel import, pagination and request limits.
 
 Security-related scenarios include:
 
@@ -418,6 +438,7 @@ Security-related scenarios include:
 * [x] Payments and received-revenue reports
 * [x] Production preparation
 * [x] Password recovery
+* [x] Archive, trash and boards
 * [ ] Email confirmation
 
 ---
@@ -450,8 +471,6 @@ Some features are not part of the current version yet:
 
 ### Next Steps
 
-* Receipts, yearly adjustment and contract renewal
-* Property tax, condominium fee and income tax guidance
 * Event and change history
 * Profile editing
 * Email confirmation
