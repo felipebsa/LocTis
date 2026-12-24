@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDownToLine, ChartColumn, ChartLine, ChartNoAxesGantt, Table2, type LucideIcon } from 'lucide-react'
+import { ArrowDownToLine, ChartColumn, ChartLine, ChartNoAxesGantt, ChevronRight, Table2, type LucideIcon } from 'lucide-react'
 import { semAcento } from '@/components/resources'
 import { baixarCsv } from '@/lib/csv'
 import { brl, brlCompact } from '@/lib/format'
@@ -9,7 +9,7 @@ import { brl, brlCompact } from '@/lib/format'
 // As duas cores de série passam na conferência de contraste e daltonismo nos dois modos; o cinza é só para comparação.
 export const COR = { principal: 'var(--color-serie-1)', gasto: 'var(--color-serie-2)', comparacao: 'var(--color-serie-3)' }
 export type Serie = { nome: string; cor: string }
-export type Ponto = { chave: string; label: string; valores: number[]; id?: number }
+export type Ponto = { chave: string; label: string; valores: number[]; abrir?: () => void }
 type Formato = 'dinheiro' | 'numero' | 'porcento'
 type Visao = 'colunas' | 'linhas' | 'barras' | 'tabela'
 
@@ -31,7 +31,7 @@ function teto(v: number, inteiro: boolean) {
 }
 
 // Gráfico de um painel: título, troca de visão, valores do ponto escolhido e download dos números.
-export function Grafico({ titulo, sub, pontos, series, formato = 'dinheiro', tempo = false, inicial, vazio = 'Nenhum valor neste período.', acao, onAbrir }: {
+export function Grafico({ titulo, sub, pontos, series, formato = 'dinheiro', tempo = false, inicial, vazio = 'Nenhum valor neste período.', acao }: {
   titulo: string
   sub?: string
   pontos: Ponto[]
@@ -41,7 +41,6 @@ export function Grafico({ titulo, sub, pontos, series, formato = 'dinheiro', tem
   inicial?: Visao
   vazio?: string
   acao?: React.ReactNode
-  onAbrir?: (id: number) => void
 }) {
   const visoes: Visao[] = tempo ? ['colunas', 'linhas', 'tabela'] : ['barras', 'tabela']
   const [visao, setVisao] = useState<Visao>(inicial ?? visoes[0])
@@ -65,8 +64,8 @@ export function Grafico({ titulo, sub, pontos, series, formato = 'dinheiro', tem
         </div>
       </div>
       {semDados ? <p className="mt-4 grid min-h-32 place-content-center rounded-lg bg-papel px-4 text-center text-cinza">{vazio}</p>
-        : visao === 'tabela' ? <Tabela pontos={pontos} series={series} formato={formato} tempo={tempo} onAbrir={onAbrir} />
-        : visao === 'barras' ? <Barras pontos={pontos} series={series} formato={formato} onAbrir={onAbrir} />
+        : visao === 'tabela' ? <Tabela pontos={pontos} series={series} formato={formato} tempo={tempo} />
+        : visao === 'barras' ? <Barras pontos={pontos} series={series} formato={formato} />
         : <NoTempo pontos={pontos} series={series} formato={formato} linhas={visao === 'linhas'} />}
     </section>
   )
@@ -127,7 +126,7 @@ function NoTempo({ pontos, series, formato, linhas }: { pontos: Ponto[]; series:
 
 const NO_INICIO = 8
 
-function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series: Serie[]; formato: Formato; onAbrir?: (id: number) => void }) {
+function Barras({ pontos, series, formato }: { pontos: Ponto[]; series: Serie[]; formato: Formato }) {
   const [todos, setTodos] = useState(false)
   const max = Math.max(...pontos.flatMap(p => p.valores.map(Math.abs)))
   return (
@@ -137,7 +136,7 @@ function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series:
         {pontos.slice(0, todos ? undefined : NO_INICIO).map(p => {
           const conteudo = (
             <>
-              <span className="block truncate">{p.label}</span>
+              <span className="flex items-center gap-1"><span className="truncate">{p.label}</span>{p.abrir && <ChevronRight className="size-4 shrink-0 text-cinza" aria-hidden="true" />}</span>
               {p.valores.map((v, i) => (
                 <span key={i} className="mt-1 flex items-center gap-2.5">
                   <i className="h-2.5 rounded-r" style={{ background: v < 0 ? COR.gasto : series[i].cor, width: v === 0 ? 0 : `max(3px, calc((100% - 6.5rem) * ${Math.abs(v) / max}))` }} />
@@ -146,7 +145,7 @@ function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series:
               ))}
             </>
           )
-          return <li key={p.chave}>{onAbrir && p.id !== undefined ? <button onClick={() => onAbrir(p.id!)} className="block w-full rounded-lg px-2 py-2 text-left hover:bg-papel">{conteudo}</button> : <div className="px-2 py-2">{conteudo}</div>}</li>
+          return <li key={p.chave}>{p.abrir ? <button onClick={p.abrir} className="block w-full rounded-lg px-2 py-2 text-left hover:bg-papel">{conteudo}</button> : <div className="px-2 py-2">{conteudo}</div>}</li>
         })}
       </ul>
       {pontos.length > NO_INICIO && <button onClick={() => setTodos(!todos)} className="botao botao-leve -ml-3 text-destaque">{todos ? 'Mostrar menos' : `Ver todos (${pontos.length})`}</button>}
@@ -154,7 +153,7 @@ function Barras({ pontos, series, formato, onAbrir }: { pontos: Ponto[]; series:
   )
 }
 
-function Tabela({ pontos, series, formato, tempo, onAbrir }: { pontos: Ponto[]; series: Serie[]; formato: Formato; tempo: boolean; onAbrir?: (id: number) => void }) {
+function Tabela({ pontos, series, formato, tempo }: { pontos: Ponto[]; series: Serie[]; formato: Formato; tempo: boolean }) {
   return (
     <div className="mt-3 max-h-80 overflow-auto">
       <table className="w-full text-left">
@@ -162,7 +161,7 @@ function Tabela({ pontos, series, formato, tempo, onAbrir }: { pontos: Ponto[]; 
         <tbody>
           {pontos.map(p => (
             <tr key={p.chave} className="border-t border-linha">
-              <th className={`py-2 pr-4 font-normal ${tempo ? 'capitalize' : ''}`}>{onAbrir && p.id !== undefined ? <button onClick={() => onAbrir(p.id!)} className="text-left underline-offset-4 hover:underline">{p.label}</button> : p.label}</th>
+              <th className={`py-2 pr-4 font-normal ${tempo ? 'capitalize' : ''}`}>{p.abrir ? <button onClick={p.abrir} className="text-left underline-offset-4 hover:underline">{p.label}</button> : p.label}</th>
               {p.valores.map((v, i) => <td key={i} className="whitespace-nowrap py-2 pl-4 text-right tabular-nums">{formatar(v, formato)}</td>)}
             </tr>
           ))}
@@ -172,14 +171,14 @@ function Tabela({ pontos, series, formato, tempo, onAbrir }: { pontos: Ponto[]; 
   )
 }
 
-// Uma linha de números, o resumo de cada relatório.
-export function Numeros({ itens }: { itens: { label: string; valor: string; sub?: string; alerta?: boolean }[] }) {
+// Uma linha de números, o resumo de cada relatório. Os que têm `ir` levam à lista do que foi contado.
+export function Numeros({ itens }: { itens: { label: string; valor: string; sub?: string; alerta?: boolean; ir?: () => void }[] }) {
   return (
     <dl className="painel grid grid-cols-2 gap-px overflow-hidden bg-linha @3xl:grid-cols-4">
       {itens.map(i => (
-        <div key={i.label} className="min-w-0 bg-cartao px-5 py-4">
-          <dt className="text-[.875rem] text-cinza">{i.label}</dt>
-          <dd className={`break-words text-[1.25rem] font-semibold tracking-[-0.02em] @3xl:text-[1.5rem] ${i.alerta ? 'text-telha' : ''}`}>{i.valor}</dd>
+        <div key={i.label} className={`relative min-w-0 bg-cartao px-4 py-4 @3xl:px-5 ${i.ir ? 'hover:bg-sutil' : ''}`}>
+          <dt className="flex items-center justify-between gap-1 text-[.875rem] text-cinza">{i.ir ? <button onClick={i.ir} className="text-left after:absolute after:inset-0">{i.label}</button> : i.label}{i.ir && <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}</dt>
+          <dd className={`whitespace-nowrap text-[clamp(.9375rem,5cqi,1.25rem)] font-semibold tracking-[-0.02em] tabular-nums @sm:text-[1.25rem] @3xl:text-[1.5rem] ${i.alerta ? 'text-telha' : ''}`}>{i.valor}</dd>
           {i.sub && <dd className="text-[.875rem] text-cinza">{i.sub}</dd>}
         </div>
       ))}

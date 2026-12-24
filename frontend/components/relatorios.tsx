@@ -7,10 +7,12 @@ import { mesAtual, moverMes } from '@/components/alugueis'
 import { Carregando, Erro, PRIORIDADES, Titulo } from '@/components/marca'
 import { condominiosDe, KIND, PLURAL, PROPERTY_STATUS, semAcento } from '@/components/resources'
 import { api, type PaginaComBlocos, type Rent } from '@/lib/api'
-import { diasAte, emVigor, type AppData, type Property } from '@/lib/dashboard'
+import { comArquivados, diasAte, emVigor, type AppData, type Property } from '@/lib/dashboard'
 import { brl, onlyDigits, parseServerDate } from '@/lib/format'
+import { useGuardado } from '@/lib/guardado'
+import { usePainel } from '@/lib/painel'
 
-type Aba = Exclude<PaginaComBlocos, 'inicio'>
+type Aba = Exclude<PaginaComBlocos, 'inicio' | 'menu'>
 const ABAS: { value: Aba; label: string }[] = [
   { value: 'financeiro', label: 'Financeiro' },
   { value: 'imoveis', label: 'Imóveis' },
@@ -64,7 +66,15 @@ function doGrupo(properties: Property[], grupo: string): Property[] {
   return properties
 }
 
+// `properties` e `data` incluem os arquivados, que contam no dinheiro que já entrou; situação e ocupação olham só os em uso.
+const emUso = <T extends { shelf: unknown }>(lista: T[]) => lista.filter(x => x.shelf === null)
 type Dados = { data: AppData; rents: Rent[]; meses: string[]; properties: Property[]; filtrado: boolean }
+
+// Cada condomínio e, fora deles, cada tipo. Abrir um grupo leva à mesma categoria em Imóveis.
+const gruposDe = (properties: Property[], ir: ReturnType<typeof usePainel>['ir']) => [
+  ...condominiosDe(properties).map(c => ({ chave: c.chave, label: c.nome, ps: c.unidades, abrir: () => ir('Imóveis', { 'property.categoria': 'condominios', 'property.condominio': c.chave }) })),
+  ...KIND.map(k => ({ chave: k.value, label: PLURAL[k.value], ps: properties.filter(p => !p.condominium && p.kind === k.value), abrir: () => ir('Imóveis', { 'property.categoria': k.value }) })),
+]
 
 function useCalculos({ data, rents, meses, properties, filtrado }: Dados) {
   return useMemo(() => {
@@ -90,27 +100,26 @@ function RecebidoEGastos({ rents, gastos, meses }: { rents: Rent[]; gastos: Gast
 }
 
 export function BlocoSituacao({ properties }: { properties: Property[] }) {
-  const pontos = PROPERTY_STATUS.map(s => ({ chave: s.value, label: s.label, valores: [properties.filter(p => p.status === s.value).length] })).filter(p => p.valores[0] > 0)
+  const { ir } = usePainel()
+  const pontos = PROPERTY_STATUS.map(s => ({ chave: s.value, label: s.label, valores: [properties.filter(p => p.status === s.value).length], abrir: () => ir('Imóveis', { 'property.status': s.value }) })).filter(p => p.valores[0] > 0)
   return <Grafico titulo="Situação dos imóveis" formato="numero" pontos={pontos} series={[{ nome: 'Imóveis', cor: COR.principal }]} vazio="Nenhum imóvel cadastrado." />
 }
 
 function Financeiro(d: Dados): Bloco[] {
   const { meses, properties } = d
+  const { ir } = usePainel()
   const { meus, noPeriodo } = useCalculos(d)
   const recebido = soma(pagos(meus), liquido)
   const gastos = soma(noPeriodo, s => s.value)
   const emAtraso = atrasados(meus)
   const resultados = meses.map(m => soma(pagos(meus).filter(r => r.month === m), liquido) - soma(noPeriodo.filter(s => mesDoServidor(s.created_at) === m), s => s.value))
-  const porOrigem = [
-    ...condominiosDe(properties).map(c => ({ chave: c.chave, label: c.nome, ps: c.unidades })),
-    ...KIND.map(k => ({ chave: k.value, label: PLURAL[k.value], ps: properties.filter(p => !p.condominium && p.kind === k.value) })),
-  ].map(g => ({ chave: g.chave, label: g.label, valores: [soma(pagos(meus).filter(r => g.ps.some(p => p.id === r.property_id)), liquido)] })).filter(p => p.valores[0] > 0).sort(doMaior)
+  const porOrigem = gruposDe(properties, ir).map(g => ({ chave: g.chave, label: g.label, abrir: g.abrir, valores: [soma(pagos(meus).filter(r => g.ps.some(p => p.id === r.property_id)), liquido)] })).filter(p => p.valores[0] > 0).sort(doMaior)
   return [
     { id: 'numeros', titulo: 'Resumo', size: 3, conteudo: <Numeros itens={[
       { label: 'Recebido', valor: brl(recebido), sub: 'Sem IPTU e condomínio' },
-      { label: 'Gastos com serviços', valor: brl(gastos) },
+      { label: 'Gastos com serviços', valor: brl(gastos), ir: () => ir('Serviços') },
       { label: 'Resultado', valor: brl(recebido - gastos), alerta: recebido < gastos },
-      { label: 'Em atraso', valor: brl(soma(emAtraso, r => r.value)), sub: `${emAtraso.length} ${emAtraso.length === 1 ? 'aluguel' : 'aluguéis'}`, alerta: emAtraso.length > 0 },
+      { label: 'Em atraso', valor: brl(soma(emAtraso, r => r.value)), sub: `${emAtraso.length} ${emAtraso.length === 1 ? 'aluguel' : 'aluguéis'}`, alerta: emAtraso.length > 0, ir: () => ir('Imóveis', { 'property.status': 'atraso' }) },
     ]} /> },
     { id: 'mes', titulo: 'Recebido e gastos por mês', size: 2, conteudo: <RecebidoEGastos rents={meus} gastos={noPeriodo} meses={meses} /> },
     { id: 'origem', titulo: 'De onde vem o dinheiro', size: 1, conteudo: <Grafico titulo="De onde vem o dinheiro" pontos={porOrigem} series={[{ nome: 'Recebido', cor: COR.principal }]} /> },
@@ -121,35 +130,34 @@ function Financeiro(d: Dados): Bloco[] {
 
 const MEDIDAS = ['Recebido', 'Gastos', 'Resultado', 'Em atraso'] as const
 
-function Imoveis(d: Dados & { onImovel: (id: number) => void }): Bloco[] {
-  const { meses, properties, onImovel } = d
+function Imoveis(d: Dados): Bloco[] {
+  const { meses, properties } = d
+  const { ir, abrir } = usePainel()
+  const usados = emUso(properties)
   const { meus, contratos, noPeriodo } = useCalculos(d)
   const [medida, setMedida] = useState<(typeof MEDIDAS)[number]>('Recebido')
-  const alugados = properties.filter(p => p.status === 'rented').length
-  const vagos = properties.filter(p => p.status === 'available').length
+  const alugados = usados.filter(p => p.status === 'rented').length
+  const vagos = usados.filter(p => p.status === 'available').length
   const vigentes = contratos.filter(emVigor)
   const ranking = useMemo(() => {
     const [aluguel, gasto] = [agrupar(meus, r => r.property_id), agrupar(noPeriodo.filter(s => s.property_id !== null), s => s.property_id!)]
     return properties.map(p => {
       const [entrou, saiu] = [soma(pagos(aluguel.get(p.id) ?? []), liquido), soma(gasto.get(p.id) ?? [], s => s.value)]
       const valor = { Recebido: entrou, Gastos: saiu, Resultado: entrou - saiu, 'Em atraso': soma(atrasados(aluguel.get(p.id) ?? []), r => r.value) }[medida]
-      return { chave: String(p.id), id: p.id, label: p.name, valores: [valor] }
+      return { chave: String(p.id), label: p.name, valores: [valor], abrir: () => abrir('property', p.id) }
     }).filter(p => p.valores[0] !== 0).sort(doMaior)
-  }, [meus, noPeriodo, properties, medida])
-  const ocupacao = [
-    ...condominiosDe(properties).map(c => ({ chave: c.chave, label: c.nome, ps: c.unidades })),
-    ...KIND.map(k => ({ chave: k.value, label: PLURAL[k.value], ps: properties.filter(p => !p.condominium && p.kind === k.value) })),
-  ].filter(g => g.ps.length > 0).map(g => ({ chave: g.chave, label: `${g.label} (${g.ps.length})`, valores: [(g.ps.filter(p => p.status === 'rented').length / g.ps.length) * 100] })).sort(doMaior)
+  }, [meus, noPeriodo, properties, medida, abrir])
+  const ocupacao = gruposDe(usados, ir).filter(g => g.ps.length > 0).map(g => ({ chave: g.chave, label: `${g.label} (${g.ps.length})`, abrir: g.abrir, valores: [(g.ps.filter(p => p.status === 'rented').length / g.ps.length) * 100] })).sort(doMaior)
   return [
     { id: 'numeros', titulo: 'Resumo', size: 3, conteudo: <Numeros itens={[
-      { label: 'Imóveis', valor: String(properties.length) },
-      { label: 'Alugados', valor: properties.length ? `${Math.round((alugados / properties.length) * 100)}%` : '0%', sub: `${alugados} de ${properties.length}` },
-      { label: 'Vagos', valor: String(vagos), alerta: vagos > 0 },
+      { label: 'Imóveis', valor: String(usados.length), ir: () => ir('Imóveis') },
+      { label: 'Alugados', valor: usados.length ? `${Math.round((alugados / usados.length) * 100)}%` : '0%', sub: `${alugados} de ${usados.length}`, ir: () => ir('Imóveis', { 'property.status': 'rented' }) },
+      { label: 'Vagos', valor: String(vagos), alerta: vagos > 0, ir: () => ir('Imóveis', { 'property.status': 'available' }) },
       { label: 'Aluguel médio', valor: brl(vigentes.length ? soma(vigentes, c => c.value) / vigentes.length : 0) },
     ]} /> },
-    { id: 'ranking', titulo: 'Comparar imóveis', size: 2, conteudo: <Grafico key={medida} titulo="Comparar imóveis" pontos={ranking} series={[{ nome: medida, cor: medida === 'Gastos' || medida === 'Em atraso' ? COR.gasto : COR.principal }]} onAbrir={onImovel} acao={<select value={medida} onChange={e => setMedida(e.target.value as typeof medida)} aria-label="O que comparar" className="mr-1 min-h-10 rounded-md bg-transparent px-1 font-semibold hover:bg-suave">{MEDIDAS.map(m => <option key={m}>{m}</option>)}</select>} /> },
+    { id: 'ranking', titulo: 'Comparar imóveis', size: 2, conteudo: <Grafico key={medida} titulo="Comparar imóveis" pontos={ranking} series={[{ nome: medida, cor: medida === 'Gastos' || medida === 'Em atraso' ? COR.gasto : COR.principal }]} acao={<select value={medida} onChange={e => setMedida(e.target.value as typeof medida)} aria-label="O que comparar" className="mr-1 min-h-10 rounded-md bg-transparent px-1 font-semibold hover:bg-suave">{MEDIDAS.map(m => <option key={m}>{m}</option>)}</select>} /> },
     { id: 'ocupacao', titulo: 'Ocupação', size: 1, conteudo: <Grafico titulo="Ocupação" sub="Quanto de cada grupo está alugado hoje" formato="porcento" pontos={ocupacao} series={[{ nome: 'Alugado', cor: COR.principal }]} vazio="Nenhum imóvel alugado." /> },
-    { id: 'situacao', titulo: 'Situação dos imóveis', size: 1, conteudo: <BlocoSituacao properties={properties} /> },
+    { id: 'situacao', titulo: 'Situação dos imóveis', size: 1, conteudo: <BlocoSituacao properties={usados} /> },
     { id: 'gastos', titulo: 'Gastos por mês', size: 2, conteudo: <GastosPorMes servicos={noPeriodo.filter(s => s.property_id !== null)} meses={meses} /> },
   ]
 }
@@ -158,11 +166,11 @@ const GastosPorMes = ({ servicos, meses }: { servicos: Gasto[]; meses: string[] 
   <Grafico titulo="Gastos por mês" tempo pontos={meses.map(m => ({ chave: m, label: rotuloMes(m), valores: [soma(servicos.filter(s => mesDoServidor(s.created_at) === m), s => s.value)] }))} series={[{ nome: 'Gastos', cor: COR.gasto }]} vazio="Nenhum serviço com valor neste período." />
 )
 
-function Clientes(d: Dados & { onCliente: (id: number) => void }): Bloco[] {
-  const { data, onCliente } = d
+function Clientes(d: Dados): Bloco[] {
+  const { data } = d
+  const { ir, abrir } = usePainel()
   const { meus, contratos } = useCalculos(d)
-  const donoDe = new Map(data.contracts.map(c => [c.id, c.client_id]))
-  const porCliente = [...agrupar(meus, r => donoDe.get(r.contract_id) ?? 0)].flatMap(([id, rents]) => {
+  const porCliente = [...agrupar(meus, r => r.client_id)].flatMap(([id, rents]) => {
     const cliente = data.clients.find(c => c.id === id)
     if (!cliente) return []
     const feitos = pagos(rents)
@@ -176,25 +184,26 @@ function Clientes(d: Dados & { onCliente: (id: number) => void }): Bloco[] {
   const devendo = porCliente.filter(c => c.aberto > 0)
   const empresa = (id: number) => onlyDigits(data.clients.find(c => c.id === id)?.cpf ?? '').length === 14
   const empresas = [...ativos].filter(empresa).length
-  const ponto = (c: (typeof porCliente)[number], valor: number) => ({ chave: String(c.id), id: c.id, label: c.nome, valores: [valor] })
+  const ponto = (c: (typeof porCliente)[number], valor: number) => ({ chave: String(c.id), label: c.nome, valores: [valor], abrir: () => abrir('client', c.id) })
   return [
     { id: 'numeros', titulo: 'Resumo', size: 3, conteudo: <Numeros itens={[
-      { label: 'Clientes com contrato', valor: String(ativos.size), sub: empresas === 1 ? '1 é empresa' : `${empresas} são empresas` },
+      { label: 'Clientes com contrato', valor: String(ativos.size), sub: empresas === 1 ? '1 é empresa' : `${empresas} são empresas`, ir: () => ir('Clientes', { 'client.aba': 'com' }) },
       { label: 'Pagos em dia', valor: vencidos ? `${Math.round((soma(porCliente, c => c.emDia) / vencidos) * 100)}%` : '—', sub: `${soma(porCliente, c => c.emDia)} de ${vencidos} aluguéis` },
-      { label: 'Devendo hoje', valor: String(devendo.length), alerta: devendo.length > 0 },
+      { label: 'Devendo hoje', valor: String(devendo.length), alerta: devendo.length > 0, ir: () => ir('Clientes', { 'client.aba': 'devendo' }) },
       { label: 'Total em aberto', valor: brl(soma(devendo, c => c.aberto)), alerta: devendo.length > 0 },
     ]} /> },
-    { id: 'pontualidade', titulo: 'Quem paga em dia', size: 1, conteudo: <Grafico titulo="Quem paga em dia" sub="Parte dos aluguéis paga até o vencimento" formato="porcento" pontos={comAluguel.map(c => ponto(c, (c.emDia / c.vencidos) * 100)).sort((a, b) => a.valores[0] - b.valores[0])} series={[{ nome: 'Em dia', cor: COR.principal }]} onAbrir={onCliente} vazio={semMes} /> },
-    { id: 'recebido', titulo: 'Recebido de cada cliente', size: 1, conteudo: <Grafico titulo="Recebido de cada cliente" pontos={porCliente.map(c => ponto(c, c.recebido)).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Recebido', cor: COR.principal }]} onAbrir={onCliente} /> },
-    { id: 'aberto', titulo: 'Quem está devendo', size: 1, conteudo: <Grafico titulo="Quem está devendo" pontos={devendo.map(c => ponto(c, c.aberto)).sort(doMaior)} series={[{ nome: 'Em aberto', cor: COR.gasto }]} onAbrir={onCliente} vazio="Ninguém devendo neste período." /> },
-    { id: 'atraso', titulo: 'Dias de atraso ao pagar', size: 2, escondido: true, conteudo: <Grafico titulo="Dias de atraso ao pagar" sub="Média, só dos aluguéis já pagos" formato="numero" pontos={porCliente.map(c => ponto(c, Math.round(c.dias))).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Dias', cor: COR.gasto }]} onAbrir={onCliente} vazio="Todos pagaram até o vencimento." /> },
+    { id: 'pontualidade', titulo: 'Quem paga em dia', size: 1, conteudo: <Grafico titulo="Quem paga em dia" sub="Parte dos aluguéis paga até o vencimento" formato="porcento" pontos={comAluguel.map(c => ponto(c, (c.emDia / c.vencidos) * 100)).sort((a, b) => a.valores[0] - b.valores[0])} series={[{ nome: 'Em dia', cor: COR.principal }]} vazio={semMes} /> },
+    { id: 'recebido', titulo: 'Recebido de cada cliente', size: 1, conteudo: <Grafico titulo="Recebido de cada cliente" pontos={porCliente.map(c => ponto(c, c.recebido)).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Recebido', cor: COR.principal }]} /> },
+    { id: 'aberto', titulo: 'Quem está devendo', size: 1, conteudo: <Grafico titulo="Quem está devendo" pontos={devendo.map(c => ponto(c, c.aberto)).sort(doMaior)} series={[{ nome: 'Em aberto', cor: COR.gasto }]} vazio="Ninguém devendo neste período." /> },
+    { id: 'atraso', titulo: 'Dias de atraso ao pagar', size: 2, escondido: true, conteudo: <Grafico titulo="Dias de atraso ao pagar" sub="Média, só dos aluguéis já pagos" formato="numero" pontos={porCliente.map(c => ponto(c, Math.round(c.dias))).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Dias', cor: COR.gasto }]} vazio="Todos pagaram até o vencimento." /> },
   ]
 }
 
 const FAIXAS: [string, number][] = [['Até R$ 1.000', 1000], ['R$ 1.000 a 2.000', 2000], ['R$ 2.000 a 3.000', 3000], ['R$ 3.000 a 5.000', 5000], ['Mais de R$ 5.000', Infinity]]
 
-function Contratos(d: Dados & { onContrato: (id: number) => void }): Bloco[] {
-  const { data, onContrato } = d
+function Contratos(d: Dados): Bloco[] {
+  const { data } = d
+  const { ir, abrir } = usePainel()
   const { contratos } = useCalculos(d)
   const vigentes = contratos.filter(emVigor)
   const proximos = Array.from({ length: 12 }, (_, i) => moverMes(mesAtual(), i))
@@ -203,41 +212,41 @@ function Contratos(d: Dados & { onContrato: (id: number) => void }): Bloco[] {
   const semReajuste = vigentes.filter(c => !c.extra_data?.indice_reajuste).length
   return [
     { id: 'numeros', titulo: 'Resumo', size: 3, conteudo: <Numeros itens={[
-      { label: 'Contratos em vigor', valor: String(vigentes.length) },
+      { label: 'Contratos em vigor', valor: String(vigentes.length), ir: () => ir('Contratos') },
       { label: 'Aluguel por mês', valor: brl(soma(vigentes, c => c.value)) },
-      { label: 'Acabam em 60 dias', valor: String(acabando.length), alerta: acabando.length > 0 },
+      { label: 'Acabam em 60 dias', valor: String(acabando.length), alerta: acabando.length > 0, ir: () => ir('Contratos', { 'contract.aba': 'acabando' }) },
       { label: 'Sem índice de reajuste', valor: String(semReajuste) },
     ]} /> },
     { id: 'fim', titulo: 'Contratos que acabam', size: 2, conteudo: <Grafico titulo="Contratos que acabam" sub="Nos próximos 12 meses" formato="numero" tempo pontos={proximos.map(m => ({ chave: m, label: rotuloMes(m), valores: [vigentes.filter(c => c.end_date.slice(0, 7) === m.slice(0, 7)).length] }))} series={[{ nome: 'Contratos', cor: COR.principal }]} vazio="Nenhum contrato acaba nos próximos 12 meses." /> },
     { id: 'faixas', titulo: 'Valor dos aluguéis', size: 1, conteudo: <Grafico titulo="Valor dos aluguéis" sub="Quantos contratos em cada faixa" formato="numero" pontos={FAIXAS.map(([label, ate], i) => ({ chave: label, label, valores: [vigentes.filter(c => c.value <= ate && c.value > (FAIXAS[i - 1]?.[1] ?? 0)).length] }))} series={[{ nome: 'Contratos', cor: COR.principal }]} vazio="Nenhum contrato em vigor." /> },
-    { id: 'dias', titulo: 'Próximos a acabar', size: 3, conteudo: <Grafico titulo="Próximos a acabar" sub="Dias que faltam para o fim" formato="numero" pontos={[...vigentes].sort((a, b) => a.end_date.localeCompare(b.end_date)).map(c => ({ chave: String(c.id), id: c.id, label: nome(c.property_id), valores: [Math.max(0, diasAte(c.end_date))] }))} series={[{ nome: 'Dias', cor: COR.principal }]} onAbrir={onContrato} vazio="Nenhum contrato em vigor." /> },
+    { id: 'dias', titulo: 'Próximos a acabar', size: 3, conteudo: <Grafico titulo="Próximos a acabar" sub="Dias que faltam para o fim" formato="numero" pontos={[...vigentes].sort((a, b) => a.end_date.localeCompare(b.end_date)).map(c => ({ chave: String(c.id), label: nome(c.property_id), valores: [Math.max(0, diasAte(c.end_date))], abrir: () => abrir('contract', c.id) }))} series={[{ nome: 'Dias', cor: COR.principal }]} vazio="Nenhum contrato em vigor." /> },
   ]
 }
 
-function Servicos(d: Dados & { onImovel: (id: number) => void }): Bloco[] {
-  const { data, meses, properties, onImovel } = d
-  const { servicos, noPeriodo } = useCalculos(d)
+function Servicos(d: Dados): Bloco[] {
+  const { data, meses, properties } = d
+  const { ir, abrir } = usePainel()
+  const { servicos: todos, noPeriodo } = useCalculos(d)
+  const servicos = emUso(todos)
   const abertos = servicos.filter(s => s.status === 'pending' || s.status === 'in_progress')
   const fora = abertos.filter(s => s.due_date && diasAte(s.due_date) < 0)
   const porImovel = agrupar(noPeriodo.filter(s => s.property_id !== null), s => s.property_id!)
   return [
     { id: 'numeros', titulo: 'Resumo', size: 3, conteudo: <Numeros itens={[
-      { label: 'Em aberto', valor: String(abertos.length), sub: brl(soma(abertos, s => s.value)) },
-      { label: 'Urgentes', valor: String(abertos.filter(s => s.priority === 3).length), alerta: abertos.some(s => s.priority === 3) },
-      { label: 'Fora do prazo', valor: String(fora.length), alerta: fora.length > 0 },
+      { label: 'Em aberto', valor: String(abertos.length), sub: brl(soma(abertos, s => s.value)), ir: () => ir('Serviços', { 'service.aba': 'abertos' }) },
+      { label: 'Urgentes', valor: String(abertos.filter(s => s.priority === 3).length), alerta: abertos.some(s => s.priority === 3), ir: () => ir('Serviços', { 'service.aba': 'urgentes' }) },
+      { label: 'Fora do prazo', valor: String(fora.length), alerta: fora.length > 0, ir: () => ir('Serviços', { 'service.aba': 'atrasados' }) },
       { label: 'Gasto no período', valor: brl(soma(noPeriodo, s => s.value)) },
     ]} /> },
     { id: 'gastos', titulo: 'Gastos por mês', size: 2, conteudo: <GastosPorMes servicos={noPeriodo} meses={meses} /> },
-    { id: 'colunas', titulo: 'Cartões por coluna', size: 1, conteudo: <Grafico titulo="Cartões por coluna" formato="numero" pontos={data.columns.map(c => ({ chave: String(c.id), label: c.name, valores: [servicos.filter(s => s.column_id === c.id).length] }))} series={[{ nome: 'Cartões', cor: COR.principal }]} vazio="Nenhum cartão no quadro." /> },
-    { id: 'imoveis', titulo: 'Gastos por imóvel', size: 2, conteudo: <Grafico titulo="Gastos por imóvel" pontos={properties.map(p => ({ chave: String(p.id), id: p.id, label: p.name, valores: [soma(porImovel.get(p.id) ?? [], s => s.value)] })).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Gastos', cor: COR.gasto }]} onAbrir={onImovel} vazio="Nenhum serviço com valor neste período." /> },
+    { id: 'colunas', titulo: 'Cartões por coluna', size: 1, conteudo: <Grafico titulo="Cartões por coluna" formato="numero" pontos={data.columns.filter(c => c.board === 'service').map(c => ({ chave: String(c.id), label: c.name, valores: [servicos.filter(s => s.column_id === c.id).length], abrir: () => ir('Serviços') }))} series={[{ nome: 'Cartões', cor: COR.principal }]} vazio="Nenhum cartão no quadro." /> },
+    { id: 'imoveis', titulo: 'Gastos por imóvel', size: 2, conteudo: <Grafico titulo="Gastos por imóvel" pontos={properties.map(p => ({ chave: String(p.id), label: p.name, abrir: () => abrir('property', p.id), valores: [soma(porImovel.get(p.id) ?? [], s => s.value)] })).filter(p => p.valores[0] > 0).sort(doMaior)} series={[{ nome: 'Gastos', cor: COR.gasto }]} vazio="Nenhum serviço com valor neste período." /> },
     { id: 'prioridade', titulo: 'Em aberto por prioridade', size: 1, conteudo: <Grafico titulo="Em aberto por prioridade" formato="numero" pontos={[...PRIORIDADES].reverse().map(p => ({ chave: p.value, label: p.label, valores: [abertos.filter(s => s.priority === Number(p.value)).length] }))} series={[{ nome: 'Cartões', cor: COR.principal }]} vazio="Nada em aberto." /> },
   ]
 }
 
-type Abrir = { onImovel: (id: number) => void; onCliente: (id: number) => void; onContrato: (id: number) => void }
-
 // Um componente por aba, para cada uma ter os próprios hooks.
-const VISTAS: Record<Aba, (p: Dados & Abrir & { organizando: boolean }) => React.ReactNode> = {
+const VISTAS: Record<Aba, (p: Dados & { organizando: boolean }) => React.ReactNode> = {
   financeiro: function VistaFinanceiro(p) { return <Blocos pagina="financeiro" blocos={Financeiro(p)} organizando={p.organizando} /> },
   imoveis: function VistaImoveis(p) { return <Blocos pagina="imoveis" blocos={Imoveis(p)} organizando={p.organizando} /> },
   clientes: function VistaClientes(p) { return <Blocos pagina="clientes" blocos={Clientes(p)} organizando={p.organizando} /> },
@@ -264,13 +273,15 @@ export function BlocoRecebidoEGastos({ data }: { data: AppData }) {
   const meses = useMemo(() => mesesDe('6'), [])
   const { rents, error } = useAlugueis(meses, data)
   if (error) return <Erro>{error}</Erro>
-  return rents ? <RecebidoEGastos rents={rents} gastos={data.services.filter(s => s.status !== 'cancelled')} meses={meses} /> : <Carregando />
+  return rents ? <RecebidoEGastos rents={rents} gastos={comArquivados(data).services.filter(s => s.status !== 'cancelled')} meses={meses} /> : <Carregando />
 }
 
-export function RelatoriosPage({ data, ...abrir }: { data: AppData | null } & Abrir) {
+export function RelatoriosPage() {
+  const { data: listas } = usePainel()
+  const data = useMemo(() => listas && comArquivados(listas), [listas])
   const [aba, setAba] = useState<Aba>(() => ABAS.find(a => location.hash === `#relatorios/${a.value}`)?.value ?? 'financeiro')
-  const [periodo, setPeriodo] = useState('6')
-  const [grupo, setGrupo] = useState('')
+  const [periodo, setPeriodo] = useGuardado('relatorios.periodo', '6')
+  const [grupo, setGrupo] = useGuardado('relatorios.grupo', '')
   const [organizando, setOrganizando] = useState(false)
   const meses = useMemo(() => mesesDe(periodo), [periodo])
   const { rents, error } = useAlugueis(meses, data)
@@ -278,7 +289,7 @@ export function RelatoriosPage({ data, ...abrir }: { data: AppData | null } & Ab
   const Vista = VISTAS[aba]
   const trocar = (nova: Aba) => {
     setAba(nova)
-    history.replaceState(null, '', `#relatorios/${nova}`)
+    history.replaceState(history.state, '', `#relatorios/${nova}`)
   }
   const semPeriodo = aba === 'contratos'
   return (
@@ -297,7 +308,7 @@ export function RelatoriosPage({ data, ...abrir }: { data: AppData | null } & Ab
         </select>
       </div>
       {error && <Erro>{error}</Erro>}
-      {!data || !rents ? !error && <Carregando /> : <Vista key={aba} data={data} rents={rents.filter(r => meses.includes(r.month))} meses={meses} properties={properties} filtrado={grupo !== ''} organizando={organizando} {...abrir} />}
+      {!data || !rents ? !error && <Carregando /> : <Vista key={aba} data={data} rents={rents.filter(r => meses.includes(r.month))} meses={meses} properties={properties} filtrado={grupo !== ''} organizando={organizando} />}
     </>
   )
 }

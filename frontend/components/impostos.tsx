@@ -6,8 +6,10 @@ import { mesAtual, moverMes, nomeDoMes } from '@/components/alugueis'
 import { Carregando, Erro, Selo, Titulo } from '@/components/marca'
 import { FormModal, Pager, POR_PAGINA } from '@/components/resources'
 import { api, type Contract, type MonthlyTax, type Tax } from '@/lib/api'
-import { type AppData } from '@/lib/dashboard'
+import { emVigor, type AppData } from '@/lib/dashboard'
 import { brl, fmtDay } from '@/lib/format'
+import { useGuardado } from '@/lib/guardado'
+import { usePainel } from '@/lib/painel'
 
 const RECEITA = 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda'
 const LINKS = {
@@ -43,6 +45,7 @@ function Conta({ t }: { t: MonthlyTax }) {
 }
 
 function ImpostoDeRenda({ tax }: { tax: Tax }) {
+  const { abrir } = usePainel()
   const t = tax.monthly_tax
   const empresas = tax.payments.filter(p => p.payer === 'company')
   const pagar = !!t && t.tax >= t.minimum_payment
@@ -79,7 +82,7 @@ function ImpostoDeRenda({ tax }: { tax: Tax }) {
         <div className="mt-3 border-t border-linha pt-4">
           <h3 className="font-semibold">Pagos por empresa: {brl(tax.company_rent)}</h3>
           <p className="mt-0.5 text-cinza">Ficam fora da conta acima. Quando o imposto é devido, a empresa desconta do aluguel e paga por você. Peça a ela o informe de rendimentos no começo do ano.</p>
-          <ul className="mt-2">{empresas.map((p, i) => <li key={i} className="flex justify-between gap-4 border-t border-linha py-2.5"><span className="min-w-0 truncate">{p.client_name}</span><span className="tabular-nums">{brl(p.rent)}</span></li>)}</ul>
+          <ul className="mt-2">{empresas.map((p, i) => <li key={i} className="flex min-h-11 items-center justify-between gap-4 border-t border-linha"><button onClick={() => abrir('client', p.client_id)} className="min-w-0 truncate py-2.5 text-left font-semibold underline-offset-4 hover:underline">{p.client_name}</button><span className="tabular-nums">{brl(p.rent)}</span></li>)}</ul>
         </div>
       )}
     </section>
@@ -117,7 +120,7 @@ function PorImovel({ data, onAbrir }: { data: AppData; onAbrir: (c: Contract) =>
   const falta = (c: Contract) => !QUEM[String(c.extra_data?.iptu_quem)]
   const nome = (c: Contract) => data.properties.find(p => p.id === c.property_id)?.name ?? ''
   const contratos = data.contracts
-    .filter(c => c.status === 'active')
+    .filter(emVigor)
     .sort((a, b) => Number(falta(b)) - Number(falta(a)) || nome(a).localeCompare(nome(b), 'pt-BR', { numeric: true }))
   const faltam = contratos.filter(falta).length
   const paginas = Math.max(1, Math.ceil(contratos.length / POR_PAGINA))
@@ -138,10 +141,10 @@ function PorImovel({ data, onAbrir }: { data: AppData; onAbrir: (c: Contract) =>
       {contratos.length === 0 && <p className="border-t border-linha px-6 py-6 text-cinza">Nenhum contrato ativo.</p>}
       <ul>
         {contratos.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA).map(c => (
-          <li key={c.id} className="linha relative grid gap-x-5 gap-y-2 px-5 py-3 max-md:grid-cols-2 sm:px-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <li key={c.id} className="linha group relative grid gap-x-5 gap-y-2 px-5 py-3 max-md:grid-cols-2 sm:px-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <button onClick={() => onAbrir(c)} className="min-w-0 text-left after:absolute after:inset-0 max-md:col-span-2">
               <span className="block truncate font-semibold">{nome(c)}</span>
-              <span className="block truncate text-[.875rem] text-cinza">{data.clients.find(x => x.id === c.client_id)?.name}</span>
+              <span className="block truncate text-[.875rem] text-cinza">{data.clients.find(x => x.id === c.client_id)?.name}, <span className="font-semibold text-destaque">editar valores</span></span>
             </button>
             <div><span className="block text-[.875rem] text-cinza">IPTU por mês</span>{encargo(c, 'iptu')}</div>
             <div><span className="block text-[.875rem] text-cinza">Condomínio</span>{encargo(c, 'condominio')}</div>
@@ -153,8 +156,9 @@ function PorImovel({ data, onAbrir }: { data: AppData; onAbrir: (c: Contract) =>
   )
 }
 
-export function ImpostosPage({ data, onChanged }: { data: AppData | null; onChanged: () => void }) {
-  const [month, setMonth] = useState(mesAtual)
+export function ImpostosPage() {
+  const { data, mudou } = usePainel()
+  const [month, setMonth] = useGuardado('impostos.mes', mesAtual())
   const [tax, setTax] = useState<Tax | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [contrato, setContrato] = useState<Contract | null>(null)
@@ -201,7 +205,7 @@ export function ImpostosPage({ data, onChanged }: { data: AppData | null; onChan
           </section>
         </div>
       )}
-      {contrato && data && <FormModal page="Contratos" row={contrato} detalhes lookups={data} onClose={() => setContrato(null)} onSaved={() => { setContrato(null); onChanged() }} />}
+      {contrato && data && <FormModal page="Contratos" row={contrato} detalhes lookups={data} onClose={() => setContrato(null)} onSaved={() => { setContrato(null); mudou() }} />}
     </>
   )
 }

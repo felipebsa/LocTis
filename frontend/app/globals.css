@@ -4,7 +4,7 @@
 @font-face { font-family: 'Instrument Serif'; src: url(/fonts/instrument-serif.woff2) format('woff2'); font-display: swap; }
 
 /* As cores da marca são as da landing. No painel, o fundo é neutro e a cor só marca ação ou situação.
-   Os valores abaixo são o modo claro; o escuro e as opções de aparência trocam as mesmas variáveis logo depois. */
+   Os valores abaixo são o modo claro; o escuro, o tom do fundo e o brilho trocam as mesmas variáveis logo depois. */
 @theme {
   --color-petroleo: #0c4350;
   --color-barro: #ff6b3d;
@@ -38,32 +38,44 @@
 }
 
 @layer base {
-  :root { color-scheme: light; accent-color: var(--color-destaque); --traco: #0c4350; --fundo: #fbf1de; }
-
-  /* Cores de destaque: a mesma escolha tem um tom para cada modo. */
-  [data-cor='verde'] { --color-destaque: #1c6156; --color-destaque-forte: #144a42; }
-  [data-cor='barro'] { --color-destaque: #a3371d; --color-destaque-forte: #842a14; }
-  [data-cor='azul'] { --color-destaque: #33508a; --color-destaque-forte: #263e6e; }
-  [data-cor='ameixa'] { --color-destaque: #713b62; --color-destaque-forte: #592c4d; }
-  [data-cor='grafite'] { --color-destaque: #2f383b; --color-destaque-forte: #1d2426; }
-  .amostra[data-cor='petroleo'] { --color-destaque: #0c4350; }
-
-  [data-fundo='neutro'] { --color-papel: #f5f6f7; --color-suave: #e8eaec; --color-linha: #dfe2e5; --color-borda: #c1c6ca; --color-sutil: #fafbfb; }
-
-  [data-modo='escuro'] {
-    color-scheme: dark; --traco: #fbf1de; --fundo: #1a2325;
-    --color-papel: #111819; --color-cartao: #1a2325; --color-sutil: #1f292b; --color-suave: #283437; --color-linha: #2d393c; --color-borda: #4a585b; --color-campo: #748386;
-    --color-tinta: #e9eeed; --color-cinza: #a6b3b5; --color-certo: #72c9b8; --color-aviso: #e5b75c; --color-telha: #ff9a7f;
-    --color-destaque: #80c6d4; --color-destaque-forte: #a0d7e2; --color-sobre-destaque: #0c1b1f;
-    --color-serie-1: #2f9dbb; --color-serie-2: #d9603f; --color-serie-3: #66757a;
+  /* Cada cor tem um valor de origem (--papel) e o que a tela usa (--color-papel), já com o brilho de Configurações.
+     O brilho mexe nas superfícies; texto, bordas de campo e gráficos vão para o lado contrário, para o contraste não cair.
+     Linhas e áreas selecionadas mudam menos, senão somem nas pontas da barra. */
+  :root {
+    color-scheme: light; accent-color: var(--color-destaque); --traco: #0c4350; --fundo: #fbf1de; --luz: 0; --sombra: 0;
+    --papel: #f7f5f0; --cartao: #ffffff; --sutil: #fbfaf7; --suave: #ece9e1; --linha: #e3e0d8; --borda: #c9c5ba; --campo: #8d9290;
+    --tinta: #0a2a33; --cinza: #55656a; --certo: #1f6f63; --aviso: #8a5a00; --telha: #b93f22;
+    --destaque: #0c4350; --destaque-forte: #09343f; --serie-1: #007a99; --serie-2: #b93f22; --serie-3: #a3aba9;
+    --clareia: calc(var(--luz) * 85%); --clareia-linha: calc(var(--luz) * 25%); --escurece: calc(var(--sombra) * 18%); --escurece-linha: var(--escurece); --firma: calc(var(--sombra) * 40%); --contra: #000;
+    --color-papel: color-mix(in srgb, color-mix(in srgb, var(--papel), #fff var(--clareia)), #000 var(--escurece));
+    --color-cartao: color-mix(in srgb, color-mix(in srgb, var(--cartao), #fff var(--clareia)), #000 var(--escurece));
+    --color-sutil: color-mix(in srgb, color-mix(in srgb, var(--sutil), #fff var(--clareia)), #000 var(--escurece));
+    --color-suave: color-mix(in srgb, color-mix(in srgb, var(--suave), #fff var(--clareia-linha)), #000 var(--escurece-linha));
+    --color-linha: color-mix(in srgb, color-mix(in srgb, var(--linha), #fff var(--clareia-linha)), #000 var(--escurece-linha));
+    --color-borda: color-mix(in srgb, color-mix(in srgb, var(--borda), #fff var(--clareia-linha)), #000 var(--escurece-linha));
+    --color-campo: color-mix(in srgb, var(--campo), var(--contra) var(--firma));
+    --color-tinta: color-mix(in srgb, var(--tinta), var(--contra) var(--firma));
+    --color-cinza: color-mix(in srgb, var(--cinza), var(--contra) var(--firma));
+    --color-certo: color-mix(in srgb, var(--certo), var(--contra) var(--firma));
+    --color-aviso: color-mix(in srgb, var(--aviso), var(--contra) var(--firma));
+    --color-telha: color-mix(in srgb, var(--telha), var(--contra) var(--firma));
+    --color-destaque: color-mix(in srgb, var(--destaque), var(--contra) var(--firma));
+    --color-destaque-forte: color-mix(in srgb, var(--destaque-forte), var(--contra) var(--firma));
+    --color-serie-1: color-mix(in srgb, var(--serie-1), var(--contra) var(--firma));
+    --color-serie-2: color-mix(in srgb, var(--serie-2), var(--contra) var(--firma));
+    --color-serie-3: color-mix(in srgb, var(--serie-3), var(--contra) var(--firma));
   }
-  [data-modo='escuro'][data-fundo='neutro'] { --fundo: #1e2022; --color-papel: #141517; --color-cartao: #1e2022; --color-sutil: #232528; --color-suave: #2d3033; --color-linha: #313438; --color-borda: #50555a; }
-  [data-modo='escuro'] .amostra[data-cor='petroleo'] { --color-destaque: #80c6d4; }
-  [data-modo='escuro'][data-cor='verde'], [data-modo='escuro'] .amostra[data-cor='verde'] { --color-destaque: #7dceb9; --color-destaque-forte: #9fdfce; }
-  [data-modo='escuro'][data-cor='barro'], [data-modo='escuro'] .amostra[data-cor='barro'] { --color-destaque: #ff9c78; --color-destaque-forte: #ffb79c; }
-  [data-modo='escuro'][data-cor='azul'], [data-modo='escuro'] .amostra[data-cor='azul'] { --color-destaque: #a6bdf0; --color-destaque-forte: #c1d1f6; }
-  [data-modo='escuro'][data-cor='ameixa'], [data-modo='escuro'] .amostra[data-cor='ameixa'] { --color-destaque: #dfabd0; --color-destaque-forte: #ecc6e1; }
-  [data-modo='escuro'][data-cor='grafite'], [data-modo='escuro'] .amostra[data-cor='grafite'] { --color-destaque: #d3dadb; --color-destaque-forte: #eef2f2; }
+
+  [data-fundo='neutro'] { --papel: #f5f6f7; --suave: #e8eaec; --linha: #dfe2e5; --borda: #c1c6ca; --sutil: #fafbfb; }
+  [data-modo='escuro'] {
+    color-scheme: dark; --traco: #fbf1de; --fundo: var(--color-cartao);
+    --papel: #111819; --cartao: #1a2325; --sutil: #1f292b; --suave: #283437; --linha: #2d393c; --borda: #4a585b; --campo: #748386;
+    --tinta: #e9eeed; --cinza: #a6b3b5; --certo: #72c9b8; --aviso: #e5b75c; --telha: #ff9a7f;
+    --destaque: #80c6d4; --destaque-forte: #a0d7e2; --color-sobre-destaque: #0c1b1f;
+    --serie-1: #2f9dbb; --serie-2: #d9603f; --serie-3: #66757a;
+    --clareia: calc(var(--luz) * 13%); --clareia-linha: var(--clareia); --escurece: calc(var(--sombra) * 70%); --escurece-linha: calc(var(--sombra) * 35%); --firma: calc(var(--luz) * 45%); --contra: #fff;
+  }
+  [data-modo='escuro'][data-fundo='neutro'] { --papel: #141517; --cartao: #1e2022; --sutil: #232528; --suave: #2d3033; --linha: #313438; --borda: #50555a; }
 
   /* Tela de entrada e recibo têm sempre as cores da marca e do papel. */
   .cores-fixas {
@@ -114,6 +126,14 @@
   .icone { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 8px; color: var(--color-cinza); transition: background .2s, color .2s; }
   .icone:hover { background: color-mix(in srgb, var(--color-tinta) 8%, transparent); color: var(--color-tinta); }
   .icone:disabled { opacity: .35; }
+  .alternador { width: 2.25rem; height: 2.25rem; border-radius: 6px; }
+  .alternador[aria-pressed='true'] { background: var(--color-suave); color: var(--color-tinta); }
+  @media (max-width: 767px) { .alternador { height: 2.5rem; } }
+  .barra { flex: 1; min-width: 0; height: 2.75rem; cursor: pointer; }
+  .aviso { position: fixed; inset: auto 1rem 6rem; width: fit-content; max-width: calc(100% - 2rem); margin: 0 auto; padding: 0; border: 0; background: none; }
+  @media (min-width: 1024px) { .aviso { bottom: 1.5rem; } }
+  body:has(.acoes) .aviso { bottom: 11.5rem; }
+  @media (min-width: 1024px) { body:has(.acoes) .aviso { bottom: 5.5rem; } }
   .escuro .icone { color: var(--color-cal); }
   .escuro .icone:hover { background: #fbf1de1f; color: var(--color-cal); }
 }

@@ -51,8 +51,10 @@ const TRANSLATIONS: Record<string, string> = {
   'Password recovery is not available': 'A recuperação de senha por e-mail ainda não está ligada. Fale com o suporte.',
   'not exist this property id': 'Imóvel inválido',
   'not exist this client id': 'Cliente inválido',
-  'Property has contracts or services linked to it': 'Este imóvel tem contratos ou serviços vinculados. Remova-os antes de excluir.',
-  'Client has contracts linked to it': 'Este cliente tem contratos vinculados. Remova-os antes de excluir.',
+  'Record not found': 'Algo mudou em outra aba ou aparelho. Recarregue a página e tente de novo.',
+  'CPF belongs to an archived client': 'Este CPF é de um cliente arquivado. Restaure em Configurações, Arquivados.',
+  'CPF belongs to a client in the trash': 'Este CPF é de um cliente que está na Lixeira. Restaure ou apague em Configurações, Lixeira.',
+  'Only an active or expired contract can be renewed': 'Só dá para renovar um contrato ativo ou vencido.',
   'An active contract cannot have an end_date in the past': 'Este contrato já terminou. Mude o status para Vencido ou Encerrado.',
   'Property already has an active contract in this period': 'Este imóvel já tem um contrato ativo nesse período.',
   'Invalid data: end_date must be greater than start_date and value must be greater than zero.':
@@ -158,7 +160,7 @@ export function importSpreadsheet(file: File) {
 // ---------- tipos (espelham os schemas Pydantic do backend) ----------
 export type Page<T> = { items: T[]; page_atual: number; page_max: number; total: number }
 
-export type PaginaComBlocos = 'inicio' | 'financeiro' | 'imoveis' | 'clientes' | 'contratos' | 'servicos'
+export type PaginaComBlocos = 'inicio' | 'financeiro' | 'imoveis' | 'clientes' | 'contratos' | 'servicos' | 'menu'
 export type BlocoSalvo = { id: string; visible: boolean; size: number }
 export type User = { id: number; name: string; email: string; preferences: Partial<Record<PaginaComBlocos, BlocoSalvo[]>> | null; created_at: string }
 
@@ -181,6 +183,7 @@ export type Rent = {
   property_id: number
   property_name: string
   priority: number
+  client_id: number
   client_name: string
   client_phone: string | null
   month: string
@@ -197,7 +200,7 @@ export type Dashboard = {
   month: string
   rents: Rent[]
   previous_late: Rent[]
-  ending_contracts: { id: number; property_id: number; property_name: string; client_name: string; end_date: string }[]
+  ending_contracts: { id: number; property_id: number; property_name: string; client_id: number; client_name: string; end_date: string }[]
   adjustments: { id: number; property_id: number; property_name: string; client_name: string; date: string; index: string | null }[]
   pending_services: { id: number; name: string; property_name: string | null; priority: number; due_date: string | null }[]
   vacant_properties: { id: number; name: string; priority: number }[]
@@ -222,14 +225,27 @@ export type MonthlyTax = {
 
 export type Tax = {
   month: string
-  payments: { contract_id: number; property_id: number; property_name: string; client_name: string; payer: 'person' | 'company'; rent: number; owner_costs: number }[]
+  payments: { contract_id: number; property_id: number; property_name: string; client_id: number; client_name: string; payer: 'person' | 'company'; rent: number; owner_costs: number }[]
   company_rent: number
   monthly_tax: MonthlyTax | null
   consumption_tax: { rented_properties: number; yearly_rent: number; properties_limit: number; yearly_rent_limit: number; applies: boolean }
 }
 
-export type Contract = {
+// Lugar no quadro e situação de guarda, iguais em imóveis, clientes, contratos e serviços
+export type Shelf = 'archive' | 'trash'
+export type Cartao = {
   id: number
+  column_id: number | null
+  position: number | null // null enquanto ninguém arrastou
+  priority: number
+  shelf: Shelf | null // null: em uso
+  created_at: string
+}
+
+export type ShelfType = NoteEntityType | 'note'
+export type Guardado = { type: ShelfType; id: number; name: string; detail: string; shelved_at: string; contracts: number; services: number; payments: number }
+
+export type Contract = Cartao & {
   property_id: number
   client_id: number
   value: number
@@ -237,5 +253,4 @@ export type Contract = {
   end_date: string
   status: 'active' | 'pending' | 'expired' | 'terminated'
   extra_data: Record<string, unknown> | null
-  created_at: string
 }

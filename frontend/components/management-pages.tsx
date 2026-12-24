@@ -1,16 +1,14 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { AparenciaPage } from '@/components/aparencia'
+import { ConfiguracoesPage } from '@/components/configuracoes'
 import { ImoveisPage } from '@/components/imoveis'
 import { ImpostosPage } from '@/components/impostos'
 import { Erro, Titulo } from '@/components/marca'
 import { RelatoriosPage } from '@/components/relatorios'
 import { NotesPage, ResourcePage } from '@/components/resources'
 import { useAuth } from '@/lib/auth'
-import type { AppData } from '@/lib/dashboard'
-
-type PageKey = 'Imóveis' | 'Clientes' | 'Contratos' | 'Serviços' | 'Notas' | 'Impostos' | 'Relatórios' | 'Configurações' | 'Minha conta'
+import type { Pagina } from '@/lib/painel'
 
 // Minha conta: dados, troca de senha e exclusão.
 function ContaPage() {
@@ -77,14 +75,12 @@ function ContaPage() {
   )
 }
 
-export function ManagementPage({ page, data, openId, resetKey, onChanged, onImovel, onCliente, onContrato }: { page: PageKey; data: AppData | null; openId?: number; resetKey: number; onChanged: () => void; onImovel: (id: number) => void; onCliente: (id: number) => void; onContrato: (id: number) => void }) {
+export function ManagementPage({ page }: { page: Exclude<Pagina, 'Início'> }) {
   if (page === 'Notas') return <NotesPage />
-  if (page === 'Impostos') return <ImpostosPage data={data} onChanged={onChanged} />
-  if (page === 'Relatórios') return <RelatoriosPage key={resetKey} data={data} onImovel={onImovel} onCliente={onCliente} onContrato={onContrato} />
-  if (page === 'Configurações') return <AparenciaPage />
+  if (page === 'Impostos') return <ImpostosPage />
+  if (page === 'Relatórios') return <RelatoriosPage />
+  if (page === 'Configurações') return <ConfiguracoesPage />
   if (page === 'Minha conta') return <ContaPage />
-  if (page === 'Imóveis') return <ImoveisPage key={resetKey} data={data} onChanged={onChanged} onImovel={onImovel} />
-  return <ResourcePage key={`${page}-${resetKey}`} page={page} data={data} openId={openId} onChanged={onChanged} />
+  if (page === 'Imóveis') return <ImoveisPage />
+  return <ResourcePage page={page} />
 }
-
-export type { PageKey }
